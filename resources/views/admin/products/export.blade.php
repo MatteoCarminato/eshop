@@ -24,7 +24,7 @@
                     <div class="pa-crumb">
                         <a href="{{ route('dashboard') }}">Dashboard</a><span>›</span>
                         <a href="{{ route('products.index') }}">Produtos</a><span>›</span>
-                        <a href="{{ route('products-admin.index', $filtros) }}">Preços</a><span>›</span>
+                        <a href="{{ route('products-admin.index') }}">Preços</a><span>›</span>
                         <b>Exportar</b>
                     </div>
                     <div class="pa-title">
@@ -34,7 +34,7 @@
                             em {{ $grupos->count() }} {{ $grupos->count() === 1 ? 'subgrupo' : 'subgrupos' }}
                         </span>
                         <div class="pa-toolbar">
-                            <a href="{{ route('products-admin.index', $filtros) }}" class="pa-act ghost">← Voltar pra grade</a>
+                            <a href="{{ route('products-admin.index') }}" class="pa-act ghost">← Voltar pra grade</a>
                         </div>
                     </div>
                 </div>
@@ -43,7 +43,7 @@
                 @if ($grupos->isEmpty())
                     <section class="pa-card pa-card-vazio">
                         <div class="pa-empty">
-                            Nenhum produto na listagem com esses filtros — não há o que exportar.
+                            Nenhum produto com esses filtros — não há o que exportar.
                         </div>
                     </section>
                 @else
@@ -53,6 +53,7 @@
                         <div class="pa-card-head">
                             <span class="pa-card-tit">Produtos</span>
                             <span class="pa-exp-info">{{ $totalProdutos }} na listagem</span>
+                            <span class="pa-exp-info" style="margin-left:auto" title="Custo só leitura · Atacado editável">custo · atacado</span>
                             <button type="button" class="pa-chip" id="paAbrirTodos" title="Expande todos os grupos">Expandir</button>
                             <button type="button" class="pa-chip" id="paFecharTodos" title="Recolhe todos os grupos">Recolher</button>
                         </div>
@@ -70,24 +71,31 @@
                                     {{-- Recolhe/expande o grupo; não mexe na seleção. --}}
                                     <button type="button" class="pa-sg-tog" aria-expanded="true"
                                         title="Recolher/expandir o grupo">▾</button>
-                                    <input type="checkbox" class="pa-sg-chk" data-i="{{ $i }}" checked>
+                                    <input type="checkbox" class="pa-sg-chk" data-i="{{ $i }}">
                                     <span class="pa-sg-nome">{{ $grupo['nome'] }}</span>
                                     {{-- vira "3/12" quando o subgrupo está parcialmente marcado --}}
-                                    <b class="pa-sg-cnt">{{ count($grupo['produtos']) }}</b>
+                                    <b class="pa-sg-cnt">0/{{ count($grupo['produtos']) }}</b>
                                 </label>
                                 <div class="pa-sg-itens">
                                     @foreach ($grupo['produtos'] as $j => $produto)
                                         <label class="pa-item">
                                             <input type="checkbox" class="pa-item-chk"
-                                                data-g="{{ $i }}" data-i="{{ $j }}" checked>
+                                                data-g="{{ $i }}" data-i="{{ $j }}">
                                             <span>{{ $produto['nome'] }}</span>
                                             @if ($produto['preco'] <= 0)
-                                                <span class="pa-pill al" title="Sem PREATAC no ERP — sairia como U$ 0,00">sem atacado</span>
+                                                <span class="pa-pill al pa-sematac" title="Sem PREATAC no ERP — sairia como U$ 0,00">sem atacado</span>
                                             @endif
                                             <em title="Estoque">{{ $produto['estoque'] == (int) $produto['estoque']
                                                 ? number_format($produto['estoque'], 0, ',', '.')
                                                 : number_format($produto['estoque'], 2, ',', '.') }}</em>
-                                            <i data-preco="{{ $produto['preco'] }}">{{ number_format($produto['preco'], 2, ',', '.') }}</i>
+                                            {{-- Custo só pra conferir; o atacado é editável e muda a
+                                                 pré-visualização na hora. Vale só pra esta lista/PDF —
+                                                 não grava no produto nem no ERP. --}}
+                                            <i class="pa-custo" title="Custo (médio do ERP) — só leitura">{{ number_format($produto['custo'], 2, ',', '.') }}</i>
+                                            <input type="text" class="pa-atac" inputmode="decimal" autocomplete="off" spellcheck="false"
+                                                data-g="{{ $i }}" data-i="{{ $j }}"
+                                                value="{{ number_format($produto['preco'], 2, ',', '.') }}"
+                                                title="Preço de atacado desta lista (U$) — muda a pré-visualização, não grava no produto">
                                         </label>
                                     @endforeach
                                 </div>
@@ -114,7 +122,7 @@
                         <span class="pa-rzx esq" data-rz="c3" title="Arraste pra mudar a largura · duplo clique volta ao padrão"></span>
                         <div class="pa-card-head"><span class="pa-card-tit">Filtros</span></div>
                         <div class="pa-card-body pa-fcol">
-                            {{-- Os mesmos filtros da grade: mudam quais produtos entram.
+                            {{-- Filtros: mudam quais produtos entram (padrão: todos).
                                  Recarregam a tela, por isso desmarcam a seleção manual. --}}
                             @foreach ([
                                 'active' => ['Situação', ['1' => 'Ativos', '0' => 'Inativos', '' => 'Todos']],
@@ -210,6 +218,7 @@
                         <input type="hidden" name="ajuste_valor" id="paPdfAjVal">
                         <input type="hidden" name="moeda" id="paPdfMoeda">
                         <input type="hidden" name="cotacao" id="paPdfCot">
+                        <span id="paPdfPrecos"></span>
                         <span id="paPdfIds"></span>
                     </form>
 
@@ -221,7 +230,7 @@
                         <span>o ajuste vale <b>só nesta lista</b> — não grava no produto</span>
                         <span><b>PDF</b>: catálogo em paisagem com os mesmos produtos marcados</span>
                         <span>arraste as <b>bordas dos cards</b> pra mudar o tamanho (fica salvo)</span>
-                        <span style="margin-left:auto">Mesmos produtos da <b>listagem</b> (filtros à direita)</span>
+                        <span style="margin-left:auto">Todos os produtos por padrão (filtros à direita)</span>
                     </div>
                 @endunless
             </div>
@@ -254,7 +263,7 @@
             const chkItens = chkGrupo.map((_, gi) =>
                 Array.from(lista.querySelectorAll('.pa-item-chk[data-g="' + gi + '"]')));
             const contador = Array.from(lista.querySelectorAll('.pa-sg-cnt'));
-            const precos   = Array.from(lista.querySelectorAll('.pa-item i[data-preco]'));
+            const campos   = Array.from(lista.querySelectorAll('.pa-atac'));
 
             const totalProdutos = chkItens.reduce((t, g) => t + g.length, 0);
 
@@ -367,14 +376,6 @@
                 saida.textContent = bloqueado ? 'Informe a cotação do dólar pra converter os preços em R$.' : texto;
                 saida.classList.toggle('dim', bloqueado);
 
-                // A lista da esquerda mostra o preço já ajustado — é ela que
-                // confere o que vai sair. Nos modos sem preço (ou sem cotação)
-                // o ajuste não se aplica, então volta a mostrar o atacado cru.
-                precos.forEach(el => {
-                    const cru = parseFloat(el.dataset.preco) || 0;
-                    el.textContent = fmtNum(MODOS[modo].preco && !bloqueado ? ajustar(cru) : cru);
-                });
-
                 const sel = selecao();
                 const nProdutos = sel.reduce((t, g) => t + g.produtos.length, 0);
                 resumo.textContent = nProdutos === 0
@@ -416,6 +417,60 @@
                     sincronizarGrupo(Number(alvo.dataset.g));
                     render();
                 }
+            });
+
+            // ---- atacado editável ----------------------------------------------
+            // O campo é o atacado em U$ desta lista (antes de moeda/ajuste). Cada
+            // tecla atualiza o preço no `grupos` e repinta só a pré-visualização
+            // — o campo em si não é reescrito, pra não brigar com o cursor.
+            // "1.215,50", "1215,5" e "1215.5" valem o mesmo; lixo vale 0.
+            function lerPreco(txt) {
+                let t = String(txt).replace(/[^\d.,-]/g, '');
+                if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+                const n = parseFloat(t);
+                return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+            }
+
+            const produtoDo = campo => grupos[campo.dataset.g].produtos[campo.dataset.i];
+
+            lista.addEventListener('input', e => {
+                if (!e.target.classList.contains('pa-atac')) return;
+                const p = produtoDo(e.target);
+                p.preco = lerPreco(e.target.value);
+                const pill = e.target.closest('.pa-item').querySelector('.pa-sematac');
+                if (pill) pill.style.display = p.preco > 0 ? 'none' : '';
+                render();
+            });
+
+            // Entrar seleciona tudo (digitar substitui); sair reformata.
+            lista.addEventListener('focusin', e => {
+                if (e.target.classList.contains('pa-atac')) e.target.select();
+            });
+            lista.addEventListener('focusout', e => {
+                if (e.target.classList.contains('pa-atac')) e.target.value = fmtNum(produtoDo(e.target).preco);
+            });
+
+            // Enter/↓ desce pro próximo atacado visível, ↑ sobe; Esc volta o do ERP.
+            const ORIGINAL = campos.map(c => produtoDo(c).preco);
+            lista.addEventListener('keydown', e => {
+                const c = e.target;
+                if (!c.classList.contains('pa-atac')) return;
+                if (e.key === 'Escape') {
+                    c.value = fmtNum(ORIGINAL[campos.indexOf(c)]);
+                    c.dispatchEvent(new Event('input', { bubbles: true }));
+                    c.select();
+                    return;
+                }
+                const passo = (e.key === 'Enter' || e.key === 'ArrowDown') ? 1 : (e.key === 'ArrowUp' ? -1 : 0);
+                if (!passo) return;
+                e.preventDefault();
+                const visiveis = campos.filter(x => x.offsetParent !== null);
+                const prox = visiveis[visiveis.indexOf(c) + passo];
+                if (prox) prox.focus();
+            });
+            // Clicar no campo não pode marcar/desmarcar o produto pelo <label>.
+            lista.addEventListener('click', e => {
+                if (e.target.classList.contains('pa-atac')) e.preventDefault();
             });
 
             function marcarTudo(on) {
@@ -553,12 +608,19 @@
                 document.getElementById('paPdfAjVal').value = MODOS[modo].preco ? valorAjuste() : 0;
                 document.getElementById('paPdfMoeda').value = MODOS[modo].preco ? moeda : 'usd';
                 document.getElementById('paPdfCot').value = valorCotacao();
+                // Atacado editado na tela vai junto (em U$, antes de moeda/ajuste).
+                document.getElementById('paPdfPrecos').innerHTML = selecao()
+                    .flatMap(g => g.produtos)
+                    .map(p => '<input type="hidden" name="precos[' + p.id + ']" value="' + p.preco + '">')
+                    .join('');
                 document.getElementById('paPdfIds').innerHTML = ids
                     .map(id => '<input type="hidden" name="ids[]" value="' + id + '">')
                     .join('');
                 form.submit();
             });
 
+            // Abre com tudo desmarcado: escolhe-se o que entra na lista.
+            chkGrupo.forEach((_, gi) => sincronizarGrupo(gi));
             render();
         })();
     </script>

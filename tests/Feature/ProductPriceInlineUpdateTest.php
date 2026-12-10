@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Product;
-use App\Models\ProductGroup;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -187,51 +186,6 @@ class ProductPriceInlineUpdateTest extends TestCase
             ->assertSee('readonly', false);
     }
 
-    /**
-     * A grade filtra e rotula por grupo de produto do ERP (GRUPO), não por
-     * marca.
-     */
-    public function test_grade_filtra_e_rotula_por_grupo_de_produto(): void
-    {
-        $celular = ProductGroup::create(['code' => 6, 'name' => 'CELULAR', 'slug' => 'celular', 'active' => true]);
-        $tablet = ProductGroup::create(['code' => 3, 'name' => 'TABLET', 'slug' => 'tablet', 'active' => true]);
-
-        $this->product(['name' => 'IPHONE 16 PRO', 'product_group_id' => $celular->id]);
-        $this->product(['name' => 'IPAD AIR', 'product_group_id' => $tablet->id]);
-
-        $this->actingAs($this->admin())
-            ->get(route('products-admin.index'))
-            ->assertOk()
-            ->assertSee('IPHONE 16 PRO')
-            ->assertSee('IPAD AIR')
-            // O grupo aparece ao lado do nome, no lugar onde a marca aparecia.
-            ->assertSee('CELULAR')
-            ->assertSee('TABLET')
-            ->assertSee('Todos os grupos')
-            ->assertDontSee('Todas as marcas');
-
-        $this->actingAs($this->admin())
-            ->get(route('products-admin.index', ['group' => $celular->id]))
-            ->assertOk()
-            ->assertSee('IPHONE 16 PRO')
-            ->assertDontSee('IPAD AIR');
-    }
-
-    /**
-     * Trocar de situação/estoque/atacado não pode perder o grupo escolhido —
-     * os chips carregam o filtro atual na própria URL.
-     */
-    public function test_chips_preservam_o_filtro_de_grupo(): void
-    {
-        $grupo = ProductGroup::create(['code' => 6, 'name' => 'CELULAR', 'slug' => 'celular', 'active' => true]);
-
-        $this->actingAs($this->admin())
-            ->get(route('products-admin.index', ['group' => $grupo->id]))
-            ->assertOk()
-            ->assertSee('group=' . $grupo->id, false)
-            ->assertDontSee('brand=', false);
-    }
-
     public function test_grade_mostra_medio_atacado_diferenca_e_web(): void
     {
         $this->product();
@@ -295,99 +249,51 @@ class ProductPriceInlineUpdateTest extends TestCase
     }
 
     /**
-     * Sem saldo o produto não está à venda, então não entra na grade de preços
-     * — mas continua alcançável pelos chips de estoque.
+     * A grade não tem filtros: lista só quem tem saldo na loja ARMANDO
+     * ATACADO (`store_stock`) — saldo só nos depósitos (`stock`) não conta.
      */
-    public function test_esconde_produto_com_estoque_zerado_por_padrao(): void
+    public function test_lista_so_produtos_com_estoque_na_loja(): void
     {
         $this->product(['name' => 'COM SALDO', 'store_stock' => 3]);
         $this->product(['name' => 'ZERADO', 'store_stock' => 0]);
-
-        $admin = $this->admin();
-
-        $padrao = $this->actingAs($admin)->get(route('products-admin.index'))->assertOk();
-        $this->assertSame(['COM SALDO'], $padrao->viewData('products')->pluck('name')->all());
-        // O chip "Zerados" conta quem ficou de fora.
-        $this->assertSame(1, $padrao->viewData('semEstoque'));
-
-        $zerados = $this->actingAs($admin)
-            ->get(route('products-admin.index', ['estoque' => '0']))->assertOk();
-        $this->assertSame(['ZERADO'], $zerados->viewData('products')->pluck('name')->all());
-
-        $todos = $this->actingAs($admin)
-            ->get(route('products-admin.index', ['estoque' => '']))->assertOk();
-        $this->assertSame(['COM SALDO', 'ZERADO'], $todos->viewData('products')->pluck('name')->all());
-    }
-
-    /**
-     * `?estoque=` chega como null (ConvertEmptyStringsToNull) e `route()`
-     * descarta null: sem normalizar, clicar em outro chip voltava o estoque
-     * pro padrão "Com estoque". A categoria só com item zerado também precisa
-     * aparecer no filtro quando a grade mostra zerados.
-     */
-    public function test_mostrar_todos_de_estoque_sobrevive_aos_outros_chips(): void
-    {
-        $grupo = \App\Models\ProductSubgroup::create(['name' => 'SO ZERADOS', 'slug' => 'so-zerados', 'code' => 'ZZ']);
-        $this->product(['name' => 'ZERADO', 'store_stock' => 0, 'product_subgroup_id' => $grupo->id]);
-
-        $r = $this->actingAs($this->admin())
-            ->get('/products-admin?atacado=1&estoque=')->assertOk();
-
-        $this->assertSame('', $r->viewData('estoque'));
-        $r->assertSee('atacado=0&amp;estoque=', false);
-        $r->assertSee('SO ZERADOS');
-
-        $padrao = $this->actingAs($this->admin())->get('/products-admin')->assertOk();
-        $padrao->assertDontSee('SO ZERADOS');
-    }
-
-    /**
-     * "Limpar filtros" só aparece com algum filtro fora do padrão.
-     */
-    public function test_limpar_filtros_so_aparece_com_filtro_aplicado(): void
-    {
-        $admin = $this->admin();
-
-        $this->actingAs($admin)->get('/products-admin')->assertOk()->assertDontSee('Limpar filtros');
-        $this->actingAs($admin)->get('/products-admin?active=1&atacado=1&estoque=1')->assertOk()->assertDontSee('Limpar filtros');
-        $this->actingAs($admin)->get('/products-admin?atacado=1&estoque=')->assertOk()->assertSee('Limpar filtros');
-        $this->actingAs($admin)->get('/products-admin?active=0')->assertOk()->assertSee('Limpar filtros');
-    }
-
-    /**
-     * O estoque da grade é só o da loja ARMANDO ATACADO: saldo que está só
-     * nos depósitos (soma em `stock`) não conta.
-     */
-    public function test_estoque_da_grade_e_so_o_da_loja(): void
-    {
-        $this->product(['name' => 'NA LOJA', 'stock' => 3, 'store_stock' => 1]);
         $this->product(['name' => 'SO NO DEPOSITO', 'stock' => 7, 'store_stock' => 0]);
 
         $r = $this->actingAs($this->admin())->get(route('products-admin.index'))->assertOk();
 
+        $this->assertSame(['COM SALDO'], $r->viewData('products')->pluck('name')->all());
         $nomes = $r->viewData('categorias')->flatMap(fn (array $c) => $c['produtos'])->pluck('name')->all();
-        $this->assertSame(['NA LOJA'], $nomes);
-        $this->assertSame(1, $r->viewData('semEstoque'));
+        $this->assertSame(['COM SALDO'], $nomes);
     }
 
     /**
-     * As duas contagens dos chips olham uma pelo filtro da outra: o "sem
-     * atacado" só conta o que o filtro de estoque deixaria aparecer, e
-     * vice-versa.
+     * Com estoque, entra sem olhar situação nem preço de atacado — e os
+     * parâmetros dos filtros antigos na URL não mudam nada.
      */
-    public function test_contagens_dos_chips_respeitam_o_outro_filtro(): void
+    public function test_com_estoque_entra_independente_de_situacao_e_atacado(): void
     {
-        $this->product(['name' => 'ZERADO SEM ATACADO', 'store_stock' => 0, 'wholesale_price' => 0]);
-        $this->product(['name' => 'COM SALDO SEM ATACADO', 'store_stock' => 4, 'wholesale_price' => 0]);
-        $this->product(['name' => 'COM SALDO E ATACADO', 'store_stock' => 4, 'wholesale_price' => 900]);
+        $this->product(['name' => 'ATIVO COM ATACADO', 'wholesale_price' => 500]);
+        $this->product(['name' => 'ATACADO ZERO', 'wholesale_price' => 0]);
+        $this->product(['name' => 'ATACADO NULO', 'wholesale_price' => null]);
+        $this->product(['name' => 'INATIVO', 'active' => false]);
+        $this->product(['name' => 'INATIVO ZERADO', 'active' => false, 'store_stock' => 0]);
+
+        $esperado = ['ATACADO NULO', 'ATACADO ZERO', 'ATIVO COM ATACADO', 'INATIVO'];
 
         $r = $this->actingAs($this->admin())->get(route('products-admin.index'))->assertOk();
+        $this->assertSame($esperado, $r->viewData('products')->pluck('name')->sort()->values()->all());
 
-        $this->assertSame(['COM SALDO E ATACADO'], $r->viewData('products')->pluck('name')->all());
-        // Só o sem atacado que TEM saldo: o zerado já está fora por estoque.
-        $this->assertSame(1, $r->viewData('semAtacado'));
-        // Só o zerado que TEM atacado — nenhum.
-        $this->assertSame(0, $r->viewData('semEstoque'));
+        $r = $this->actingAs($this->admin())->get('/products-admin?active=0&atacado=1&estoque=0')->assertOk();
+        $this->assertSame($esperado, $r->viewData('products')->pluck('name')->sort()->values()->all());
+    }
+
+    public function test_tela_nao_tem_mais_filtros(): void
+    {
+        $this->product();
+
+        $this->actingAs($this->admin())->get(route('products-admin.index'))->assertOk()
+            ->assertDontSee('<aside class="pa-side">', false)
+            ->assertDontSee('Limpar filtros')
+            ->assertDontSee('Todas as categorias');
     }
 
     // ---- gravação no ERP ----------------------------------------------------
@@ -634,85 +540,6 @@ class ProductPriceInlineUpdateTest extends TestCase
         $html = $this->actingAs($this->admin())->get(route('products-admin.index'))->getContent();
 
         $this->assertMatchesRegularExpression('/data-v="14">\s*14\s*</', $html);
-    }
-
-    // ---- filtro de atacado ------------------------------------------------
-
-    /** Cria produtos com e sem PREATAC pra exercitar o filtro. */
-    protected function trioDeAtacado(): array
-    {
-        return [
-            'com' => $this->product(['name' => 'COM ATACADO', 'slug' => 'com-atacado', 'wholesale_price' => 500]),
-            'zero' => $this->product(['name' => 'ATACADO ZERO', 'slug' => 'atacado-zero', 'wholesale_price' => 0]),
-            'nulo' => $this->product(['name' => 'ATACADO NULO', 'slug' => 'atacado-nulo', 'wholesale_price' => null]),
-        ];
-    }
-
-    public function test_por_padrao_esconde_produtos_sem_preco_de_atacado(): void
-    {
-        $this->trioDeAtacado();
-
-        $response = $this->actingAs($this->admin())->get(route('products-admin.index'))->assertOk();
-
-        $nomes = $response->viewData('products')->pluck('name')->all();
-        $this->assertSame(['COM ATACADO'], $nomes);
-        $this->assertSame('1', $response->viewData('atacado'));
-        // zero e nulo contam como "sem atacado"
-        $this->assertSame(2, $response->viewData('semAtacado'));
-    }
-
-    public function test_mostrar_todos_traz_tambem_os_sem_atacado(): void
-    {
-        $this->trioDeAtacado();
-
-        $nomes = $this->actingAs($this->admin())
-            ->get(route('products-admin.index', ['atacado' => '']))
-            ->assertOk()
-            ->viewData('products')->pluck('name')->sort()->values()->all();
-
-        $this->assertSame(['ATACADO NULO', 'ATACADO ZERO', 'COM ATACADO'], $nomes);
-    }
-
-    public function test_filtro_sem_preco_isola_quem_precisa_de_atacado(): void
-    {
-        $this->trioDeAtacado();
-
-        $nomes = $this->actingAs($this->admin())
-            ->get(route('products-admin.index', ['atacado' => '0']))
-            ->assertOk()
-            ->viewData('products')->pluck('name')->sort()->values()->all();
-
-        $this->assertSame(['ATACADO NULO', 'ATACADO ZERO'], $nomes);
-    }
-
-    public function test_filtro_de_atacado_combina_com_situacao(): void
-    {
-        $this->product(['name' => 'ATIVO COM', 'slug' => 'ativo-com', 'wholesale_price' => 100, 'active' => true]);
-        $this->product(['name' => 'INATIVO COM', 'slug' => 'inativo-com', 'wholesale_price' => 100, 'active' => false]);
-        $this->product(['name' => 'ATIVO SEM', 'slug' => 'ativo-sem', 'wholesale_price' => 0, 'active' => true]);
-
-        // inativos + com atacado
-        $nomes = $this->actingAs($this->admin())
-            ->get(route('products-admin.index', ['active' => '0', 'atacado' => '1']))
-            ->assertOk()
-            ->viewData('products')->pluck('name')->all();
-
-        $this->assertSame(['INATIVO COM'], $nomes);
-    }
-
-    public function test_chips_de_atacado_preservam_os_outros_filtros_no_link(): void
-    {
-        $this->product(['wholesale_price' => 10]);
-
-        // Os links vão dentro de um atributo HTML, então o `&` sai como `&amp;`
-        // — compara já escapado.
-        $this->actingAs($this->admin())
-            ->get(route('products-admin.index', ['active' => '0']))
-            ->assertOk()
-            // o chip de atacado tem que levar active=0 adiante
-            ->assertSee(e(route('products-admin.index', ['active' => '0', 'atacado' => ''])), false)
-            // e o chip de situação tem que levar o atacado atual
-            ->assertSee(e(route('products-admin.index', ['active' => '1', 'atacado' => '1'])), false);
     }
 
     /**

@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 /**
  * Lista de produtos com estoque, agrupada por subgrupo — a mesma da tela
  * products-admin/export. O #lista do WhatsApp manda o texto que o botão
- * "Copiar" gera com a tela no padrão (tudo marcado, produto e preço, U$, sem ajuste).
+ * "Copiar" gera com tudo marcado (produto e preço, U$, sem ajuste).
  */
 class ProductExportListService
 {
@@ -21,7 +21,7 @@ class ProductExportListService
     public function grupos(bool $soPromo = false, ?callable $filtro = null): Collection
     {
         $products = Product::query()
-            ->select(['id', 'name', 'short_name', 'wholesale_price', 'wholesale_promo_price', 'store_stock', 'product_subgroup_id'])
+            ->select(['id', 'name', 'short_name', 'wholesale_price', 'wholesale_promo_price', 'average_price', 'store_stock', 'product_subgroup_id'])
             ->with('productSubgroup:id,name,code')
             // Estoque da loja ARMANDO ATACADO (`store_stock`), o mesmo da grade
             // de produtos — `stock` soma todos os depósitos do ERP.
@@ -49,6 +49,9 @@ class ProductExportListService
                         // cadastrado — a tela sinaliza esses casos em vez de
                         // inventar um fallback para o PRECO3.
                         'preco' => round((float) ($soPromo ? $p->wholesale_promo_price : $p->wholesale_price), 2),
+                        // Custo médio (CUSMED): só referência na tela de Exportar,
+                        // ao lado do atacado editável — nunca sai na lista.
+                        'custo' => round((float) $p->average_price, 2),
                         'estoque' => (float) $p->store_stock,
                     ])
                     ->sortBy('nome', SORT_NATURAL | SORT_FLAG_CASE)

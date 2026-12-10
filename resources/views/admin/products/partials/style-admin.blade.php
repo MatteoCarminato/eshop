@@ -337,9 +337,14 @@ body.pa-redim,body.pa-redim *{cursor:var(--pa-cursor,col-resize) !important;user
   cursor:pointer}
 .pa-item:hover{background:var(--pa-accent-w)}
 .pa-item input{margin:0;accent-color:var(--pa-accent);flex:none}
+/* custo (só leitura) e atacado editável, lado a lado no fim da linha */
+.pa-item .pa-custo{min-width:62px;text-align:right;opacity:.75}
+.pa-item .pa-atac{width:78px;text-align:right;font-family:var(--pa-code);letter-spacing:-.02em;color:var(--pa-ink);
+  border:1px solid var(--pa-line);border-radius:var(--pa-r2);background:var(--pa-panel);padding:1px 5px;cursor:text}
+.pa-item .pa-atac:focus{outline:0;border-color:var(--pa-accent);box-shadow:0 0 0 2px var(--pa-accent-w)}
 /* produto desmarcado continua listado, mas apagado — dá pra ver o que ficou
    de fora sem precisar remarcar */
-.pa-item:has(input:not(:checked)){opacity:.42}
+.pa-item:has(.pa-item-chk:not(:checked)){opacity:.42}
 .pa-item span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pa-item i{font-style:normal;font-family:var(--pa-code);color:var(--pa-muted);letter-spacing:-.02em}
 /* quantidade em estoque de cada item, antes do preço */

@@ -135,33 +135,20 @@ class ProductAdminController extends Controller
      * cada categoria vira uma seção com cabeçalho, em vez de uma lista única
      * com o grupo como etiqueta ao lado do nome.
      */
-    public function index(Request $request): View
+    public function index(): View
     {
-        $filtros = self::filtrosDaGrade($request);
-        ['subgroup' => $subgroup, 'active' => $active, 'atacado' => $atacado, 'estoque' => $estoque] = $filtros;
-        // Categoria vazia sai das URLs dos chips (route() descarta null).
-        $subgroup = $subgroup === '' ? null : $subgroup;
-
         $cols = self::gridColumns();
 
-        // Filtros compartilhados pela listagem e pelas contagens dos chips, pra
-        // as três não divergirem. Atacado e estoque ficam em closures separadas
-        // porque cada contagem precisa aplicar um sem aplicar o outro.
-        $base = fn () => self::filtroBase(Product::query(), $filtros);
-        $filtroAtacado = fn ($q) => self::filtroAtacado($q, $atacado);
-        $filtroEstoque = fn ($q) => self::filtroEstoque($q, $estoque);
-
-        $products = $base()
+        // Sem filtros na tela: a grade mostra só o que tem saldo na loja
+        // ARMANDO ATACADO (`store_stock`) — ativo ou não, com preço ou não,
+        // de qualquer categoria. Os filtros ficam na tela de Exportar.
+        $products = self::aplicarFiltros(Product::query(), self::FILTROS_GRADE)
             ->select(array_merge(
-                // `store_stock` vem sempre: a coluna de estoque da grade é só um
-                // liga/desliga visual, não vale recarregar a tela pra isso.
                 ['id', 'product_subgroup_id', 'name', 'short_name', 'active', 'show_on_site', 'store_stock'],
                 // Sem as calculadas (Diferença): no banco elas não existem.
                 array_keys(self::storedGridColumns()),
             ))
             ->with('productSubgroup:id,name')
-            ->where($filtroAtacado)
-            ->where($filtroEstoque)
             ->orderBy('name')
             ->get();
 
@@ -178,50 +165,23 @@ class ProductAdminController extends Controller
             ->sortBy(fn (array $g) => ($g['sem_categoria'] ? '1' : '0') . mb_strtolower($g['nome']))
             ->values();
 
-        // Só entram no filtro as categorias com pelo menos um produto dentro
-        // dos filtros de situação/estoque/atacado atuais — não adianta listar
-        // categoria que não vai aparecer na grade, e em "Mostrar todos" ou
-        // "Zerados" as categorias só com item sem saldo precisam aparecer.
-        $subgroups = ProductSubgroup::orderBy('name')
-            ->whereHas('products', fn ($q) => $q
-                ->when($active === '1', fn ($q) => $q->where('active', true))
-                ->when($active === '0', fn ($q) => $q->where('active', false))
-                ->where($filtroAtacado)
-                ->where($filtroEstoque))
-            ->get(['id', 'name']);
-
-        // Quantos ficariam de fora por cada filtro, dentro dos mesmos filtros de
-        // categoria/situação — mostrado nos chips "Sem preço" e "Zerados".
-        $semAtacado = $base()
-            ->where($filtroEstoque)
-            ->where(fn ($q) => $q->whereNull('wholesale_price')->orWhere('wholesale_price', '<=', 0))
-            ->count();
-
-        $semEstoque = $base()
-            ->where($filtroAtacado)
-            ->where('store_stock', '<=', 0)
-            ->count();
-
-        return view('admin.products.admin-index', compact(
-            'categorias', 'subgroups', 'subgroup', 'active', 'atacado', 'estoque', 'cols',
-            'semAtacado', 'semEstoque', 'filtros',
-        ) + [
-            // "Limpar filtros" só aparece quando algo difere do padrão da tela.
-            'filtrosAlterados' => $filtros !== self::FILTROS_PADRAO,
-        ]);
+        return view('admin.products.admin-index', compact('categorias', 'products', 'cols'));
     }
 
-    /**
-     * Padrão da grade: ativos, com preço de atacado, com estoque, todas as
-     * categorias. A tela de Exportar e o PDF partem do mesmo padrão.
-     */
-    public const FILTROS_PADRAO = ['subgroup' => '', 'active' => '1', 'atacado' => '1', 'estoque' => '1'];
+    /** O que a grade de preços lista: só produtos com estoque na loja. */
+    public const FILTROS_GRADE = ['subgroup' => '', 'active' => '', 'atacado' => '', 'estoque' => '1'];
 
     /**
-     * Filtros da grade lidos do request — os mesmos chips viajam pra tela de
-     * Exportar e pro PDF, pra exportar exatamente o que está na listagem.
+     * Padrão da tela de Exportar (e do PDF): todos os produtos — situação,
+     * estoque e atacado em "Todos". Os filtros ficam lá, não na grade.
+     */
+    public const FILTROS_PADRAO = ['subgroup' => '', 'active' => '', 'atacado' => '', 'estoque' => ''];
+
+    /**
+     * Filtros da tela de Exportar lidos do request — os chips de lá viajam
+     * pro PDF, pra ele sair com exatamente o que estava na tela.
      *
-     * Valores: '1' = só com (padrão), '0' = só sem, '' = todos.
+     * Valores: '1' = só com, '0' = só sem, '' = todos (padrão).
      * - atacado: padrão esconde os sem PREATAC (boa parte do catálogo do ERP).
      * - estoque: só o saldo da loja ARMANDO ATACADO (`store_stock`), não a soma
      *   dos depósitos (`stock`); padrão esconde os zerados.
@@ -345,7 +305,12 @@ class ProductAdminController extends Controller
             // em U$ (ou sem preço) a tela manda 0, que é descartado aqui em vez
             // de reprovar o gt:0 e devolver um 302 mudo.
             'cotacao' => ['exclude_unless:moeda,brl', 'required', 'numeric', 'gt:0', 'max:1000'],
+            // Atacado editado na tela de Exportar (U$, por id). Só vale pra este
+            // PDF — o produto no banco não muda.
+            'precos' => ['sometimes', 'array'],
+            'precos.*' => ['numeric', 'min:0', 'max:10000000'],
         ]);
+        $precosTela = $dados['precos'] ?? [];
 
         // Sem preço na linha a moeda não importa — a tela já manda 'usd' nesse caso.
         $cotacao = $dados['moeda'] === 'brl' ? (float) $dados['cotacao'] : 1.0;
@@ -388,7 +353,7 @@ class ProductAdminController extends Controller
                 // CODNNN é o código que o cliente usa pra pedir; sem ele, o
                 // RECNO ainda identifica a linha do ERP.
                 'codigo' => $p->erp_code ?: ($p->recno ? (string) $p->recno : null),
-                'preco' => $this->ajustarPreco((float) $p->wholesale_price * $cotacao, $dados['ajuste_tipo'], (float) $dados['ajuste_valor']),
+                'preco' => $this->ajustarPreco((float) ($precosTela[$p->id] ?? $p->wholesale_price) * $cotacao, $dados['ajuste_tipo'], (float) $dados['ajuste_valor']),
                 'estoque' => (float) $p->store_stock,
                 'foto' => $p->image_url,
             ])

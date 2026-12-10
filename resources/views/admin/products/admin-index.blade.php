@@ -52,9 +52,11 @@
                             <button type="button" class="x" id="paSearchX" title="Limpar tudo">✕</button>
                         </div>
 
+                        <span class="pa-cnt" id="paCnt" style="margin-left:0"></span>
+
                         <div class="pa-toolbar">
-                            <a href="{{ route('products-admin.export', $filtros) }}" class="pa-act"
-                                title="Exporta o que está na listagem (mesmos filtros)">Exportar</a>
+                            <a href="{{ route('products-admin.export') }}" class="pa-act"
+                                title="Abre com todos os produtos — os filtros ficam lá">Exportar</a>
                             <a href="{{ route('products.index') }}" class="pa-act ghost">Catálogo completo</a>
                             @if ($canManage)
                                 {{-- O feed do ComprasPY se regenera sozinho de hora em hora; este
@@ -70,76 +72,6 @@
                 </div>
 
                 <div class="pa-body">
-                <aside class="pa-side">
-                    {{-- Só aparece com algum filtro fora do padrão da tela. --}}
-                    @if ($filtrosAlterados)
-                        <a href="{{ route('products-admin.index') }}" class="pa-limpar"
-                            title="Volta pro padrão: ativos, com estoque, com preço, todas as categorias">✕ Limpar filtros</a>
-                    @endif
-
-                    <div class="pa-fgrp">
-                    <span class="pa-flab">Situação</span>
-                    @foreach (['1' => 'Ativos', '0' => 'Inativos', '' => 'Todos'] as $v => $label)
-                        <a href="{{ route('products-admin.index', ['active' => $v, 'subgroup' => $subgroup, 'atacado' => $atacado, 'estoque' => $estoque]) }}"
-                            class="pa-chip {{ (string) $active === (string) $v ? 'on' : '' }}"
-                            style="text-decoration:none">{{ $label }}</a>
-                    @endforeach
-
-                    </div>
-
-                    <div class="pa-fgrp">
-                    <span class="pa-flab">Estoque</span>
-                    @foreach (['1' => 'Com estoque', '0' => 'Zerados', '' => 'Mostrar todos'] as $v => $label)
-                        <a href="{{ route('products-admin.index', ['active' => $active, 'subgroup' => $subgroup, 'atacado' => $atacado, 'estoque' => $v]) }}"
-                            class="pa-chip {{ (string) $estoque === (string) $v ? 'on' : '' }}"
-                            style="text-decoration:none"
-                            @if ($v === '0') title="Produtos sem saldo na loja ARMANDO ATACADO — fora da lista por padrão" @endif>
-                            {{ $label }}
-                            @if ($v === '0' && $semEstoque > 0)
-                                <b>{{ $semEstoque }}</b>
-                            @endif
-                        </a>
-                    @endforeach
-
-                    </div>
-
-                    <div class="pa-fgrp">
-                    <span class="pa-flab">Atacado</span>
-                    @foreach (['1' => 'Com preço', '0' => 'Sem preço', '' => 'Mostrar todos'] as $v => $label)
-                        <a href="{{ route('products-admin.index', ['active' => $active, 'subgroup' => $subgroup, 'atacado' => $v, 'estoque' => $estoque]) }}"
-                            class="pa-chip {{ (string) $atacado === (string) $v ? 'on' : '' }}"
-                            style="text-decoration:none"
-                            @if ($v === '0') title="Produtos sem PREATAC no ERP — os que precisam de preço" @endif>
-                            {{ $label }}
-                            @if ($v === '0' && $semAtacado > 0)
-                                <b>{{ $semAtacado }}</b>
-                            @endif
-                        </a>
-                    @endforeach
-
-                    </div>
-
-                    <div class="pa-fgrp">
-                    <span class="pa-flab">Categoria</span>
-                    <form method="GET" action="{{ route('products-admin.index') }}" style="display:contents">
-                        <input type="hidden" name="active" value="{{ $active }}">
-                        <input type="hidden" name="atacado" value="{{ $atacado }}">
-                        <input type="hidden" name="estoque" value="{{ $estoque }}">
-                        <select name="subgroup" class="pa-sel {{ $subgroup ? 'on' : '' }}" onchange="this.form.submit()">
-                            <option value="">Todas as categorias</option>
-                            @foreach ($subgroups as $sg)
-                                <option value="{{ $sg->id }}" {{ (string) $subgroup === (string) $sg->id ? 'selected' : '' }}>
-                                    {{ $sg->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </form>
-
-                    </div>
-
-                    <span class="pa-cnt" id="paCnt"></span>
-                </aside>
-
                 <div class="pa-main">
 
                 <div class="pa-gridwrap" id="paGrid">
@@ -253,7 +185,7 @@
                             @empty
                                 <tr>
                                     <td colspan="{{ count($cols) + 4 }}">
-                                        <div class="pa-empty">Nenhum produto encontrado com esses filtros.</div>
+                                        <div class="pa-empty">Nenhum produto com estoque.</div>
                                     </td>
                                 </tr>
                             @endforelse

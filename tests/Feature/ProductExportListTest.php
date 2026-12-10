@@ -61,13 +61,13 @@ class ProductExportListTest extends TestCase
         ]);
     }
 
-    public function test_lista_so_produtos_com_estoque(): void
+    public function test_filtro_com_estoque_lista_so_quem_tem_saldo(): void
     {
         $sg = $this->subgroup('17 256GB LL', 1);
         $this->product('BLUE', 885, 1, $sg);
         $this->product('BLACK', 815, 0, $sg);   // sem estoque: fica fora
 
-        $response = $this->get(route('products-admin.export'))->assertOk();
+        $response = $this->get(route('products-admin.export', ['estoque' => '1']))->assertOk();
 
         $grupos = $response->viewData('grupos');
         $this->assertCount(1, $grupos);
@@ -86,7 +86,7 @@ class ProductExportListTest extends TestCase
         $foraDaLoja = $this->product('BLACK', 815, 0, $sg);
         $foraDaLoja->update(['stock' => 1]); // saldo só em outro depósito: fica fora
 
-        $grupos = $this->get(route('products-admin.export'))->assertOk()->viewData('grupos');
+        $grupos = $this->get(route('products-admin.export', ['estoque' => '1']))->assertOk()->viewData('grupos');
 
         $this->assertCount(1, $grupos[0]['produtos']);
         $this->assertSame('BLUE', $grupos[0]['produtos'][0]['nome']);
@@ -152,12 +152,12 @@ class ProductExportListTest extends TestCase
         $this->assertSame($p->fresh()->name, $grupos[0]['produtos'][0]['nome']);
     }
 
-    public function test_tela_vazia_quando_nada_tem_estoque(): void
+    public function test_tela_vazia_quando_o_filtro_nao_deixa_nada(): void
     {
         $sg = $this->subgroup('GERAL', 8);
         $this->product('BLUE', 885, 0, $sg);
 
-        $this->get(route('products-admin.export'))
+        $this->get(route('products-admin.export', ['estoque' => '1']))
             ->assertOk()
             ->assertSee('não há o que exportar', false);
     }
@@ -201,17 +201,16 @@ class ProductExportListTest extends TestCase
         $sg = $this->subgroup('GERAL', 21);
         $this->product('SEM ATACADO', 0, 1, $sg);
 
-        // Só chega na exportação com o filtro de atacado em "Mostrar todos":
-        // o padrão da grade (e da exportação) esconde os sem preço.
-        $this->get(route('products-admin.export', ['atacado' => '']))
+        // O padrão da exportação mostra tudo, inclusive os sem preço.
+        $this->get(route('products-admin.export'))
             ->assertOk()
             ->assertSee('sem atacado');
     }
 
     /**
-     * Exportar leva o que está na listagem: os filtros da grade chegam na URL.
+     * Exportar abre com todos os produtos; os filtros da tela restringem.
      */
-    public function test_exportacao_segue_os_filtros_da_grade(): void
+    public function test_exportacao_mostra_tudo_e_filtra_pelos_chips(): void
     {
         $sg = $this->subgroup('GERAL', 22);
         $this->product('COM SALDO', 100, 2, $sg);
@@ -221,22 +220,40 @@ class ProductExportListTest extends TestCase
             ->flatMap(fn ($g) => array_column($g['produtos'], 'nome'))->sort()->values()->all();
 
         $padrao = $this->get(route('products-admin.export'))->assertOk();
-        $this->assertSame(['COM SALDO'], $nomes($padrao));
+        $this->assertSame(['COM SALDO', 'ZERADO'], $nomes($padrao));
 
-        $todos = $this->get('/products-admin/export?atacado=1&estoque=')->assertOk();
-        $this->assertSame(['COM SALDO', 'ZERADO'], $nomes($todos));
+        $comSaldo = $this->get(route('products-admin.export', ['estoque' => '1']))->assertOk();
+        $this->assertSame(['COM SALDO'], $nomes($comSaldo));
         // O PDF recebe os mesmos filtros.
-        $todos->assertSee('name="estoque" value=""', false);
+        $comSaldo->assertSee('name="estoque" value="1"', false);
 
         $zerados = $this->get(route('products-admin.export', ['estoque' => '0']))->assertOk();
         $this->assertSame(['ZERADO'], $nomes($zerados));
     }
 
-    public function test_botao_exportar_leva_os_filtros_da_grade(): void
+    /**
+     * Cada produto mostra o custo (só leitura) e o atacado num campo editável.
+     */
+    public function test_produto_mostra_custo_e_atacado_editavel(): void
     {
-        $this->get('/products-admin?atacado=1&estoque=')
+        $p = $this->product('BLUE', 885, 1, $this->subgroup('17 256GB LL', 40));
+        $p->update(['average_price' => 812.5]);
+
+        $r = $this->get(route('products-admin.export'))->assertOk();
+
+        $this->assertSame(812.5, $r->viewData('grupos')[0]['produtos'][0]['custo']);
+        $r->assertSee('class="pa-custo"', false)
+            ->assertSee('812,50')
+            ->assertSee('class="pa-atac"', false)
+            ->assertSee('value="885,00"', false);
+    }
+
+    public function test_botao_exportar_abre_sem_filtro(): void
+    {
+        // O "com estoque" é só da grade: Exportar abre com tudo.
+        $this->get('/products-admin')
             ->assertOk()
-            ->assertSee(e(route('products-admin.export', ['subgroup' => '', 'active' => '1', 'atacado' => '1', 'estoque' => ''])), false);
+            ->assertSee('href="' . route('products-admin.export') . '"', false);
     }
 
     // ---- estoque (opção na tela) -----------------------------------------
@@ -297,9 +314,9 @@ class ProductExportListTest extends TestCase
             ->assertSee('id="paAjVal"', false)
             ->assertSee('data-ajuste="pct"', false)
             ->assertSee('data-ajuste="fixo"', false)
-            // O preço cru vai no HTML: o ajuste é recalculado na tela, sem
-            // recarregar e sem tocar no produto.
-            ->assertSee('data-preco="885"', false);
+            // O atacado cru vai no campo editável: o ajuste é recalculado na
+            // tela, sem recarregar e sem tocar no produto.
+            ->assertSee('value="885,00"', false);
     }
 
     /**
@@ -318,7 +335,7 @@ class ProductExportListTest extends TestCase
 
     // ---- seleção produto a produto ------------------------------------------
 
-    public function test_cada_produto_tem_seu_proprio_checkbox_marcado(): void
+    public function test_cada_produto_tem_seu_proprio_checkbox_desmarcado(): void
     {
         $sg = $this->subgroup('17 256GB LL', 35);
         $this->product('BLUE', 885, 10, $sg);
@@ -327,8 +344,10 @@ class ProductExportListTest extends TestCase
         $response = $this->get(route('products-admin.export'))->assertOk();
 
         // Um checkbox por produto, indexado por subgrupo + posição...
-        $response->assertSee('data-g="0" data-i="0" checked', false)
-            ->assertSee('data-g="0" data-i="1" checked', false)
+        // ...todos desmarcados ao abrir a tela.
+        $response->assertSee('data-g="0" data-i="0">', false)
+            ->assertSee('data-g="0" data-i="1">', false)
+            ->assertDontSee('data-i="0" checked', false)
             // ...e o do subgrupo continua lá, agora como pai dos filhos.
             ->assertSee('class="pa-sg-chk" data-i="0"', false);
 
