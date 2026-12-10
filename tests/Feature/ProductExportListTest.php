@@ -201,9 +201,42 @@ class ProductExportListTest extends TestCase
         $sg = $this->subgroup('GERAL', 21);
         $this->product('SEM ATACADO', 0, 1, $sg);
 
-        $this->get(route('products-admin.export'))
+        // Só chega na exportação com o filtro de atacado em "Mostrar todos":
+        // o padrão da grade (e da exportação) esconde os sem preço.
+        $this->get(route('products-admin.export', ['atacado' => '']))
             ->assertOk()
             ->assertSee('sem atacado');
+    }
+
+    /**
+     * Exportar leva o que está na listagem: os filtros da grade chegam na URL.
+     */
+    public function test_exportacao_segue_os_filtros_da_grade(): void
+    {
+        $sg = $this->subgroup('GERAL', 22);
+        $this->product('COM SALDO', 100, 2, $sg);
+        $this->product('ZERADO', 100, 0, $sg);
+
+        $nomes = fn ($r) => collect($r->viewData('grupos'))
+            ->flatMap(fn ($g) => array_column($g['produtos'], 'nome'))->sort()->values()->all();
+
+        $padrao = $this->get(route('products-admin.export'))->assertOk();
+        $this->assertSame(['COM SALDO'], $nomes($padrao));
+
+        $todos = $this->get('/products-admin/export?atacado=1&estoque=')->assertOk();
+        $this->assertSame(['COM SALDO', 'ZERADO'], $nomes($todos));
+        // O PDF recebe os mesmos filtros.
+        $todos->assertSee('name="estoque" value=""', false);
+
+        $zerados = $this->get(route('products-admin.export', ['estoque' => '0']))->assertOk();
+        $this->assertSame(['ZERADO'], $nomes($zerados));
+    }
+
+    public function test_botao_exportar_leva_os_filtros_da_grade(): void
+    {
+        $this->get('/products-admin?atacado=1&estoque=')
+            ->assertOk()
+            ->assertSee(e(route('products-admin.export', ['subgroup' => '', 'active' => '1', 'atacado' => '1', 'estoque' => ''])), false);
     }
 
     // ---- estoque (opção na tela) -----------------------------------------

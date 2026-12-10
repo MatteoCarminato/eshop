@@ -24,75 +24,52 @@
                     <div class="pa-crumb">
                         <a href="{{ route('dashboard') }}">Dashboard</a><span>›</span>
                         <a href="{{ route('products.index') }}">Produtos</a><span>›</span>
-                        <a href="{{ route('products-admin.index') }}">Preços</a><span>›</span>
+                        <a href="{{ route('products-admin.index', $filtros) }}">Preços</a><span>›</span>
                         <b>Exportar</b>
                     </div>
                     <div class="pa-title">
                         <h1>Exportar lista</h1>
                         <span class="sub">
-                            {{ $totalProdutos }} {{ $totalProdutos === 1 ? 'produto' : 'produtos' }} com estoque
+                            {{ $totalProdutos }} {{ $totalProdutos === 1 ? 'produto' : 'produtos' }} da listagem
                             em {{ $grupos->count() }} {{ $grupos->count() === 1 ? 'subgrupo' : 'subgrupos' }}
                         </span>
                         <div class="pa-toolbar">
-                            <a href="{{ route('products-admin.index') }}" class="pa-act ghost">← Voltar pra grade</a>
+                            <a href="{{ route('products-admin.index', $filtros) }}" class="pa-act ghost">← Voltar pra grade</a>
                         </div>
                     </div>
                 </div>
 
-                <div class="pa-chips">
-                    <span class="pa-flab">Lista</span>
-                    @foreach ([
-                        'preco' => ['Produto e preço', 'NOMPRO + preço de atacado'],
-                        'produto' => ['Somente produto', 'Só o NOMPRO, sem número nenhum'],
-                        'estoque' => ['Somente estoque', 'NOMPRO + quantidade, sem preço'],
-                        'ambos' => ['Estoque e preço', 'NOMPRO + preço + quantidade'],
-                    ] as $v => [$label, $dica])
-                        <button type="button" class="pa-chip pa-modo {{ $v === 'preco' ? 'on' : '' }}"
-                            data-modo="{{ $v }}" aria-pressed="{{ $v === 'preco' ? 'true' : 'false' }}"
-                            title="{{ $dica }}">{{ $label }}</button>
-                    @endforeach
-
-                    <span class="pa-flab" style="margin-left:10px">Ajuste de valor</span>
-                    <span class="pa-aj" id="paAj">
-                        <i id="paAjSinal">%</i>
-                        <input type="text" id="paAjVal" value="0" inputmode="decimal"
-                            autocomplete="off" spellcheck="false"
-                            title="Negativo desconta, positivo acresce. Vale só nesta lista — não grava no produto.">
-                    </span>
-                    <button type="button" class="pa-chip on pa-ajm" data-ajuste="pct" aria-pressed="true"
-                        title="Valor percentual">%</button>
-                    <button type="button" class="pa-chip pa-ajm" data-ajuste="fixo" aria-pressed="false"
-                        id="paAjFixo" title="Valor fixo na moeda da lista">U$</button>
-
-                    <span class="pa-flab" style="margin-left:10px">Moeda</span>
-                    <button type="button" class="pa-chip on pa-moe" data-moeda="usd" aria-pressed="true"
-                        title="Preço em dólar, como está no ERP">U$</button>
-                    <button type="button" class="pa-chip pa-moe" data-moeda="brl" aria-pressed="false"
-                        title="Converte o preço pra real pela cotação informada">R$</button>
-                    <span class="pa-aj" id="paCot" style="display:none">
-                        <i>cotação</i>
-                        <input type="text" id="paCotVal" value="" inputmode="decimal" placeholder="5,40"
-                            autocomplete="off" spellcheck="false"
-                            title="Quantos reais vale 1 dólar. O preço em U$ é multiplicado por ela.">
-                    </span>
-
-                    <span class="pa-flab" style="margin-left:10px">Subgrupos</span>
-                    <button type="button" class="pa-chip" id="paTodos">Todos</button>
-                    <button type="button" class="pa-chip" id="paNenhum">Nenhum</button>
-
-                    <span class="pa-cnt" id="paResumo"></span>
-                </div>
-
+                <div class="pa-exp3" id="paCards">
                 @if ($grupos->isEmpty())
-                    <div class="pa-empty">
-                        Nenhum produto com estoque no momento — não há o que exportar.
-                    </div>
+                    <section class="pa-card pa-card-vazio">
+                        <div class="pa-empty">
+                            Nenhum produto na listagem com esses filtros — não há o que exportar.
+                        </div>
+                    </section>
                 @else
-                    <div class="pa-exp">
-                        {{-- Esquerda: escolhe o que entra --}}
+                    {{-- Card 1: escolhe o que entra --}}
+                    <section class="pa-card" data-card="produtos">
+                        <span class="pa-rzx" data-rz="c1" title="Arraste pra mudar a largura · duplo clique volta ao padrão"></span>
+                        <div class="pa-card-head">
+                            <span class="pa-card-tit">Produtos</span>
+                            <span class="pa-exp-info">{{ $totalProdutos }} na listagem</span>
+                            <button type="button" class="pa-chip" id="paAbrirTodos" title="Expande todos os grupos">Expandir</button>
+                            <button type="button" class="pa-chip" id="paFecharTodos" title="Recolhe todos os grupos">Recolher</button>
+                        </div>
+                        {{-- Busca: só mostra/esconde linhas, não mexe na seleção. --}}
+                        <div class="pa-exp-busca">
+                            <span class="l">🔎</span>
+                            <input type="text" id="paBuscaExp" placeholder="Buscar produto ou grupo…"
+                                autocomplete="off" spellcheck="false">
+                            <span class="pa-exp-info" id="paBuscaInfo"></span>
+                            <button type="button" class="x" id="paBuscaExpX" title="Limpar busca (Esc)">✕</button>
+                        </div>
                         <div class="pa-exp-lista" id="paLista">
                             @foreach ($grupos as $i => $grupo)
-                                <label class="pa-sg {{ $grupo['sem_subgrupo'] ? 'orfao' : '' }}">
+                                <label class="pa-sg {{ $grupo['sem_subgrupo'] ? 'orfao' : '' }}" data-nome="{{ $grupo['nome'] }}">
+                                    {{-- Recolhe/expande o grupo; não mexe na seleção. --}}
+                                    <button type="button" class="pa-sg-tog" aria-expanded="true"
+                                        title="Recolher/expandir o grupo">▾</button>
                                     <input type="checkbox" class="pa-sg-chk" data-i="{{ $i }}" checked>
                                     <span class="pa-sg-nome">{{ $grupo['nome'] }}</span>
                                     {{-- vira "3/12" quando o subgrupo está parcialmente marcado --}}
@@ -116,19 +93,105 @@
                                 </div>
                             @endforeach
                         </div>
+                    </section>
 
-                        {{-- Direita: exatamente o texto que vai pra área de transferência --}}
-                        <div class="pa-exp-prev">
-                            <div class="pa-exp-head">
-                                <span class="pa-flab">Pré-visualização · atacado<span id="paAjRot"></span></span>
+                    {{-- Card 2: exatamente o texto que vai pra área de transferência --}}
+                    <section class="pa-card pa-exp-prev">
+                            <div class="pa-card-head">
+                                <span class="pa-card-tit">Pré-visualização</span>
+                                <span class="pa-flab">atacado<span id="paAjRot"></span></span>
                                 <span class="pa-exp-info" id="paLinhas"></span>
                                 <button type="button" class="pa-act" id="paPdf"
                                     title="Catálogo em PDF (paisagem) com os produtos marcados">PDF</button>
                                 <button type="button" class="pa-act" id="paCopiar">Copiar</button>
                             </div>
                             <pre class="pa-saida" id="paSaida"></pre>
-                        </div>
+                    </section>
+                @endif
+
+                    {{-- Card 3: filtros, à direita --}}
+                    <aside class="pa-card pa-card-filtros" data-card="filtros">
+                        <span class="pa-rzx esq" data-rz="c3" title="Arraste pra mudar a largura · duplo clique volta ao padrão"></span>
+                        <div class="pa-card-head"><span class="pa-card-tit">Filtros</span></div>
+                        <div class="pa-card-body pa-fcol">
+                            {{-- Os mesmos filtros da grade: mudam quais produtos entram.
+                                 Recarregam a tela, por isso desmarcam a seleção manual. --}}
+                            @foreach ([
+                                'active' => ['Situação', ['1' => 'Ativos', '0' => 'Inativos', '' => 'Todos']],
+                                'estoque' => ['Estoque', ['1' => 'Com estoque', '0' => 'Zerados', '' => 'Mostrar todos']],
+                                'atacado' => ['Atacado', ['1' => 'Com preço', '0' => 'Sem preço', '' => 'Mostrar todos']],
+                            ] as $chave => [$rotulo, $opcoes])
+                                <div class="pa-fgrp">
+                                    <span class="pa-flab">{{ $rotulo }}</span>
+                                    @foreach ($opcoes as $v => $label)
+                                        <a href="{{ route('products-admin.export', array_merge($filtros, [$chave => $v])) }}"
+                                            class="pa-chip {{ (string) $filtros[$chave] === (string) $v ? 'on' : '' }}"
+                                            style="text-decoration:none">{{ $label }}</a>
+                                    @endforeach
+                                </div>
+                            @endforeach
+
+                    <div class="pa-fgrp">
+                    <span class="pa-flab">Lista</span>
+                    @foreach ([
+                        'preco' => ['Produto e preço', 'NOMPRO + preço de atacado'],
+                        'produto' => ['Somente produto', 'Só o NOMPRO, sem número nenhum'],
+                        'estoque' => ['Somente estoque', 'NOMPRO + quantidade, sem preço'],
+                        'ambos' => ['Estoque e preço', 'NOMPRO + preço + quantidade'],
+                    ] as $v => [$label, $dica])
+                        <button type="button" class="pa-chip pa-modo {{ $v === 'preco' ? 'on' : '' }}"
+                            data-modo="{{ $v }}" aria-pressed="{{ $v === 'preco' ? 'true' : 'false' }}"
+                            title="{{ $dica }}">{{ $label }}</button>
+                    @endforeach
+
                     </div>
+
+                    <div class="pa-fgrp pa-frow">
+                    <span class="pa-flab">Ajuste de valor</span>
+                    <span class="pa-aj" id="paAj">
+                        <i id="paAjSinal">%</i>
+                        <input type="text" id="paAjVal" value="0" inputmode="decimal"
+                            autocomplete="off" spellcheck="false"
+                            title="Negativo desconta, positivo acresce. Vale só nesta lista — não grava no produto.">
+                    </span>
+                    <button type="button" class="pa-chip on pa-ajm" data-ajuste="pct" aria-pressed="true"
+                        title="Valor percentual">%</button>
+                    <button type="button" class="pa-chip pa-ajm" data-ajuste="fixo" aria-pressed="false"
+                        id="paAjFixo" title="Valor fixo na moeda da lista">U$</button>
+
+                    </div>
+
+                    <div class="pa-fgrp pa-frow">
+                    <span class="pa-flab">Moeda</span>
+                    <button type="button" class="pa-chip on pa-moe" data-moeda="usd" aria-pressed="true"
+                        title="Preço em dólar, como está no ERP">U$</button>
+                    <button type="button" class="pa-chip pa-moe" data-moeda="brl" aria-pressed="false"
+                        title="Converte o preço pra real pela cotação informada">R$</button>
+                    <span class="pa-aj" id="paCot" style="display:none">
+                        <i>cotação</i>
+                        <input type="text" id="paCotVal" value="" inputmode="decimal" placeholder="5,40"
+                            autocomplete="off" spellcheck="false"
+                            title="Quantos reais vale 1 dólar. O preço em U$ é multiplicado por ela.">
+                    </span>
+
+                    </div>
+
+                    <div class="pa-fgrp pa-frow">
+                    <span class="pa-flab">Subgrupos</span>
+                    <button type="button" class="pa-chip" id="paTodos">Todos</button>
+                    <button type="button" class="pa-chip" id="paNenhum">Nenhum</button>
+
+                    </div>
+
+                    <span class="pa-cnt" id="paResumo"></span>
+                        </div>
+                    </aside>
+
+                </div>
+                {{-- Altura dos três cards de uma vez. --}}
+                <div class="pa-rzy" id="paCardsAlt" title="Arraste pra mudar a altura dos cards · duplo clique volta ao padrão"></div>
+
+                @unless ($grupos->isEmpty())
 
                     {{-- O PDF sai por POST: a seleção pode ter centenas de ids, que
                          não caberiam numa query string. O form é preenchido na hora
@@ -136,6 +199,12 @@
                     <form method="POST" action="{{ route('products-admin.export-pdf') }}"
                         id="paPdfForm" target="_blank" style="display:none">
                         @csrf
+                        {{-- Os filtros da grade vão junto: o PDF relê os produtos
+                             do banco e aplica os mesmos, senão "Mostrar todos"
+                             viraria "Com estoque" no PDF. --}}
+                        @foreach ($filtros as $chave => $valor)
+                            <input type="hidden" name="{{ $chave }}" value="{{ $valor }}">
+                        @endforeach
                         <input type="hidden" name="modo" id="paPdfModo">
                         <input type="hidden" name="ajuste_tipo" id="paPdfAjTipo">
                         <input type="hidden" name="ajuste_valor" id="paPdfAjVal">
@@ -151,9 +220,10 @@
                         <span>estoque sai entre parênteses, ex.: <b>(14)</b></span>
                         <span>o ajuste vale <b>só nesta lista</b> — não grava no produto</span>
                         <span><b>PDF</b>: catálogo em paisagem com os mesmos produtos marcados</span>
-                        <span style="margin-left:auto">Só produtos com <b>estoque &gt; 0</b></span>
+                        <span>arraste as <b>bordas dos cards</b> pra mudar o tamanho (fica salvo)</span>
+                        <span style="margin-left:auto">Mesmos produtos da <b>listagem</b> (filtros à direita)</span>
                     </div>
-                @endif
+                @endunless
             </div>
         </div>
     </div>
@@ -490,6 +560,194 @@
             });
 
             render();
+        })();
+    </script>
+    <script>
+        // Grupos recolhíveis na lista de Produtos. Recolher só esconde os itens:
+        // a seleção, a prévia e o PDF continuam iguais. O estado fica salvo
+        // por nome de grupo no localStorage.
+        (function () {
+            const lista = document.getElementById('paLista');
+            if (!lista) return;
+
+            const CHAVE = 'pa:exportar:recolhidos';
+            let recolhidos = new Set();
+            try { recolhidos = new Set(JSON.parse(localStorage.getItem(CHAVE) || '[]')); } catch (e) {}
+
+            const cabecalhos = Array.from(lista.querySelectorAll('.pa-sg'));
+
+            function definir(sg, fechado) {
+                sg.classList.toggle('fechado', fechado);
+                const bt = sg.querySelector('.pa-sg-tog');
+                if (bt) bt.setAttribute('aria-expanded', fechado ? 'false' : 'true');
+                if (fechado) recolhidos.add(sg.dataset.nome);
+                else recolhidos.delete(sg.dataset.nome);
+            }
+
+            function gravar() {
+                try {
+                    if (recolhidos.size === 0) localStorage.removeItem(CHAVE);
+                    else localStorage.setItem(CHAVE, JSON.stringify(Array.from(recolhidos)));
+                } catch (e) {}
+            }
+
+            cabecalhos.forEach(sg => {
+                if (recolhidos.has(sg.dataset.nome)) definir(sg, true);
+                const bt = sg.querySelector('.pa-sg-tog');
+                bt.addEventListener('click', e => {
+                    // O botão está dentro do <label>: sem isso, o clique
+                    // também marcaria/desmarcaria o grupo.
+                    e.preventDefault();
+                    e.stopPropagation();
+                    definir(sg, !sg.classList.contains('fechado'));
+                    gravar();
+                });
+            });
+
+            const todos = fechado => () => { cabecalhos.forEach(sg => definir(sg, fechado)); gravar(); };
+
+            // ---- busca por produto ou grupo ------------------------------------
+            // Sem acento e sem caixa. Termo no nome do grupo mostra o grupo todo;
+            // senão, só os produtos que batem. Durante a busca os grupos abrem
+            // (classe `buscando`), sem perder o estado de recolhido salvo.
+            const busca = document.getElementById('paBuscaExp');
+            const buscaX = document.getElementById('paBuscaExpX');
+            const buscaInfo = document.getElementById('paBuscaInfo');
+            const norm = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+            const blocos = cabecalhos.map(sg => ({
+                sg,
+                itens: sg.nextElementSibling,
+                nome: norm(sg.dataset.nome),
+                prods: Array.from(sg.nextElementSibling.querySelectorAll('.pa-item'))
+                    .map(el => ({ el, nome: norm(el.querySelector('span').textContent) })),
+            }));
+
+            function filtrar() {
+                const termos = norm(busca.value).split(/\s+/).filter(Boolean);
+                const bate = txt => termos.every(t => txt.includes(t));
+                lista.classList.toggle('buscando', termos.length > 0);
+                let achados = 0;
+                blocos.forEach(b => {
+                    const grupoInteiro = termos.length === 0 || bate(b.nome);
+                    let visiveis = 0;
+                    b.prods.forEach(p => {
+                        const ok = grupoInteiro || bate(p.nome + ' ' + b.nome);
+                        p.el.classList.toggle('pa-oculto', !ok);
+                        if (ok) visiveis++;
+                    });
+                    b.sg.classList.toggle('pa-oculto', visiveis === 0);
+                    b.itens.classList.toggle('pa-oculto', visiveis === 0);
+                    achados += visiveis;
+                });
+                buscaInfo.textContent = termos.length ? achados + (achados === 1 ? ' produto' : ' produtos') : '';
+                buscaX.style.visibility = busca.value ? 'visible' : 'hidden';
+            }
+
+            if (busca) {
+                busca.addEventListener('input', filtrar);
+                busca.addEventListener('keydown', e => {
+                    if (e.key === 'Escape') { busca.value = ''; filtrar(); }
+                });
+                buscaX.addEventListener('click', () => { busca.value = ''; filtrar(); busca.focus(); });
+                // "/" foca a busca (fora de campos de texto), como na grade.
+                document.addEventListener('keydown', e => {
+                    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+                    const t = e.target;
+                    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+                    e.preventDefault();
+                    busca.focus();
+                });
+                filtrar();
+            }
+            const btAbrir = document.getElementById('paAbrirTodos');
+            const btFechar = document.getElementById('paFecharTodos');
+            if (btAbrir) btAbrir.addEventListener('click', todos(false));
+            if (btFechar) btFechar.addEventListener('click', todos(true));
+        })();
+    </script>
+    <script>
+        // Tamanho dos cards (largura de Produtos e Filtros, altura dos três):
+        // preferência de quem usa, guardada no localStorage como a ordem e a
+        // largura das colunas da grade. A Pré-visualização fica com o que sobra.
+        (function () {
+            const box = document.getElementById('paCards');
+            const alt = document.getElementById('paCardsAlt');
+            if (!box) return;
+
+            const CHAVE = 'pa:exportar:cards';
+            const MIN = { c1: 220, c3: 180, h: 160 };
+            let medidas = {};
+            try {
+                const salvo = JSON.parse(localStorage.getItem(CHAVE) || '{}');
+                if (salvo && typeof salvo === 'object') {
+                    ['c1', 'c3', 'h'].forEach(k => {
+                        if (Number(salvo[k]) >= MIN[k]) medidas[k] = Number(salvo[k]);
+                    });
+                }
+            } catch (e) {}
+
+            function aplicar() {
+                box.style.setProperty('--c1', medidas.c1 ? medidas.c1 + 'px' : '');
+                box.style.setProperty('--c3', medidas.c3 ? medidas.c3 + 'px' : '');
+                box.style.setProperty('--hh', medidas.h ? medidas.h + 'px' : '');
+                box.classList.toggle('pa-hfix', !!medidas.h);
+                if (!medidas.c1) box.style.removeProperty('--c1');
+                if (!medidas.c3) box.style.removeProperty('--c3');
+                if (!medidas.h) box.style.removeProperty('--hh');
+            }
+
+            function gravar() {
+                try {
+                    if (Object.keys(medidas).length === 0) localStorage.removeItem(CHAVE);
+                    else localStorage.setItem(CHAVE, JSON.stringify(medidas));
+                } catch (e) {}
+            }
+
+            // Arrasto genérico: `medir` devolve o valor inicial, `calc` o novo a
+            // partir do deslocamento do ponteiro.
+            function arrastar(alca, chave, medir, calc, cursor) {
+                alca.addEventListener('dblclick', () => {
+                    delete medidas[chave];
+                    aplicar();
+                    gravar();
+                });
+                alca.addEventListener('mousedown', e => {
+                    if (e.button !== 0) return;
+                    e.preventDefault();
+                    const x0 = e.clientX, y0 = e.clientY, v0 = medir();
+                    document.body.classList.add('pa-redim');
+                    document.body.style.setProperty('--pa-cursor', cursor);
+                    const mover = ev => {
+                        medidas[chave] = Math.max(MIN[chave], Math.round(calc(v0, ev.clientX - x0, ev.clientY - y0)));
+                        aplicar();
+                    };
+                    const soltar = () => {
+                        document.removeEventListener('mousemove', mover);
+                        document.removeEventListener('mouseup', soltar);
+                        document.body.classList.remove('pa-redim');
+                        gravar();
+                    };
+                    document.addEventListener('mousemove', mover);
+                    document.addEventListener('mouseup', soltar);
+                });
+            }
+
+            const card = nome => box.querySelector('[data-card="' + nome + '"]');
+            box.querySelectorAll('.pa-rzx').forEach(alca => {
+                const k = alca.dataset.rz;
+                const el = alca.closest('.pa-card');
+                // Produtos cresce puxando a borda direita; Filtros, a esquerda.
+                arrastar(alca, k, () => el.offsetWidth,
+                    k === 'c1' ? (v, dx) => v + dx : (v, dx) => v - dx, 'col-resize');
+            });
+
+            if (alt) {
+                // A altura vale pra área rolável dos cards (lista, texto, filtros).
+                const area = () => box.querySelector('.pa-exp-lista, .pa-fcol, .pa-empty');
+                arrastar(alt, 'h', () => (area() ? area().offsetHeight : 400), (v, dx, dy) => v + dy, 'row-resize');
+            }
+
+            aplicar();
         })();
     </script>
 @endpush

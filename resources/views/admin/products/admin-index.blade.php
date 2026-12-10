@@ -53,7 +53,8 @@
                         </div>
 
                         <div class="pa-toolbar">
-                            <a href="{{ route('products-admin.export') }}" class="pa-act">Exportar</a>
+                            <a href="{{ route('products-admin.export', $filtros) }}" class="pa-act"
+                                title="Exporta o que está na listagem (mesmos filtros)">Exportar</a>
                             <a href="{{ route('products.index') }}" class="pa-act ghost">Catálogo completo</a>
                             @if ($canManage)
                                 {{-- O feed do ComprasPY se regenera sozinho de hora em hora; este
@@ -68,7 +69,15 @@
                     </div>
                 </div>
 
-                <div class="pa-chips">
+                <div class="pa-body">
+                <aside class="pa-side">
+                    {{-- Só aparece com algum filtro fora do padrão da tela. --}}
+                    @if ($filtrosAlterados)
+                        <a href="{{ route('products-admin.index') }}" class="pa-limpar"
+                            title="Volta pro padrão: ativos, com estoque, com preço, todas as categorias">✕ Limpar filtros</a>
+                    @endif
+
+                    <div class="pa-fgrp">
                     <span class="pa-flab">Situação</span>
                     @foreach (['1' => 'Ativos', '0' => 'Inativos', '' => 'Todos'] as $v => $label)
                         <a href="{{ route('products-admin.index', ['active' => $v, 'subgroup' => $subgroup, 'atacado' => $atacado, 'estoque' => $estoque]) }}"
@@ -76,7 +85,10 @@
                             style="text-decoration:none">{{ $label }}</a>
                     @endforeach
 
-                    <span class="pa-flab" style="margin-left:10px">Estoque</span>
+                    </div>
+
+                    <div class="pa-fgrp">
+                    <span class="pa-flab">Estoque</span>
                     @foreach (['1' => 'Com estoque', '0' => 'Zerados', '' => 'Mostrar todos'] as $v => $label)
                         <a href="{{ route('products-admin.index', ['active' => $active, 'subgroup' => $subgroup, 'atacado' => $atacado, 'estoque' => $v]) }}"
                             class="pa-chip {{ (string) $estoque === (string) $v ? 'on' : '' }}"
@@ -89,7 +101,10 @@
                         </a>
                     @endforeach
 
-                    <span class="pa-flab" style="margin-left:10px">Atacado</span>
+                    </div>
+
+                    <div class="pa-fgrp">
+                    <span class="pa-flab">Atacado</span>
                     @foreach (['1' => 'Com preço', '0' => 'Sem preço', '' => 'Mostrar todos'] as $v => $label)
                         <a href="{{ route('products-admin.index', ['active' => $active, 'subgroup' => $subgroup, 'atacado' => $v, 'estoque' => $estoque]) }}"
                             class="pa-chip {{ (string) $atacado === (string) $v ? 'on' : '' }}"
@@ -102,7 +117,10 @@
                         </a>
                     @endforeach
 
-                    <span class="pa-flab" style="margin-left:10px">Categoria</span>
+                    </div>
+
+                    <div class="pa-fgrp">
+                    <span class="pa-flab">Categoria</span>
                     <form method="GET" action="{{ route('products-admin.index') }}" style="display:contents">
                         <input type="hidden" name="active" value="{{ $active }}">
                         <input type="hidden" name="atacado" value="{{ $atacado }}">
@@ -117,20 +135,24 @@
                         </select>
                     </form>
 
+                    </div>
+
                     <span class="pa-cnt" id="paCnt"></span>
-                </div>
+                </aside>
+
+                <div class="pa-main">
 
                 <div class="pa-gridwrap" id="paGrid">
                     <table class="pa-rows" id="paTable">
                         <thead>
                             <tr>
-                                <th class="pa-idx" scope="col" data-k="idx" title="ID do produto — ordenar por ID">ID</th>
-                                <th scope="col" data-k="name">Produto <span class="ar"></span></th>
+                                <th class="pa-idx" scope="col" data-k="idx" title="ID do produto — ordenar por ID">ID<span class="pa-rz"></span></th>
+                                <th scope="col" data-k="name">Produto <span class="ar"></span><span class="pa-rz"></span></th>
                                 <th class="r pa-est" scope="col" data-k="stock" style="width:74px"
-                                    title="Estoque da loja ARMANDO ATACADO (sem os depósitos)">Estoque <span class="ar"></span></th>
+                                    title="Estoque da loja ARMANDO ATACADO (sem os depósitos)">Estoque <span class="ar"></span><span class="pa-rz"></span></th>
                                 @foreach ($cols as $key => $col)
                                     <th class="r {{ $col['tom'] === 'pri' ? 'pri' : '' }}" scope="col"
-                                        data-k="{{ $key }}" style="width:104px">{{ $col['label'] }} <span class="ar"></span></th>
+                                        data-k="{{ $key }}" style="width:104px">{{ $col['label'] }} <span class="ar"></span><span class="pa-rz"></span></th>
                                 @endforeach
                             </tr>
                         </thead>
@@ -223,6 +245,8 @@
                         </tbody>
                     </table>
                 </div>
+                </div>{{-- /pa-main --}}
+                </div>{{-- /pa-body --}}
 
                 <form id="paCsrf" style="display:none">@csrf</form>
 
@@ -239,8 +263,9 @@
                     <span><kbd>Esc</kbd> desfaz a célula</span>
                     <span class="l" style="margin-left:6px">Colunas</span>
                     <span>arraste o <b>cabeçalho</b> pra mover a coluna</span>
+                    <span>arraste a <b>borda</b> do cabeçalho pra mudar a largura (fica salva)</span>
                     <button type="button" class="pa-colreset" id="paColsReset"
-                        title="Volta as colunas pra ordem original">↺ ordem padrão</button>
+                        title="Volta as colunas pra ordem e largura originais">↺ colunas padrão</button>
                     <span><b>Atacado</b> grava <b>Promo</b> e <b>Mínimo</b> junto (fora da grade)</span>
                     <span><b>Atacado</b> vai direto pro <b>ERP</b> (PREATAC/PREVEN/PREMIN) — <b>Web</b> fica só no site</span>
                     <span><b>Diferença</b> = Atacado − Médio</span>
@@ -781,7 +806,7 @@
                 });
                 // ← → andam pela ordem da tela.
                 colKeys = ordemNav();
-                if (btReset) btReset.classList.toggle('on', !padrao());
+                atualizarReset();
             }
 
             function gravarOrdem() {
@@ -853,6 +878,9 @@
                     ordemCols = ORDEM_PADRAO.slice();
                     aplicarOrdem();
                     gravarOrdem();
+                    larguras = {};
+                    aplicarLarguras();
+                    gravarLarguras();
                 });
             }
 
@@ -860,7 +888,110 @@
                 const salva = localStorage.getItem(CHAVE_COLS);
                 if (salva) ordemCols = sanear(JSON.parse(salva));
             } catch (e) {}
+
+            // ---- largura das colunas (arrastar a borda do cabeçalho) ------------
+            // Mesmo esquema da ordem: preferência de quem usa, no localStorage.
+            // Com alguma largura salva a tabela passa a `table-layout:fixed` com
+            // largura = soma das colunas — senão o `width:100%` redistribuiria a
+            // sobra e a coluna não ficaria do tamanho arrastado.
+            const CHAVE_LARG = 'pa:produtos:larguras';
+            const LARG_MIN = 40;
+            let larguras = {};
+
+            function atualizarReset() {
+                if (btReset) btReset.classList.toggle('on', !padrao() || Object.keys(larguras).length > 0);
+            }
+
+            function aplicarLarguras() {
+                const ths = Array.from(headRow.querySelectorAll('th[data-k]'));
+                if (Object.keys(larguras).length === 0) {
+                    table.classList.remove('pa-fixa');
+                    table.style.width = '';
+                    ths.forEach(th => { th.style.width = th.dataset.w0 || ''; });
+                    atualizarReset();
+                    return;
+                }
+                // Congela todas na largura atual (ou na salva) antes de fixar o
+                // layout, pra que as não mexidas não pulem de tamanho.
+                const medidas = ths.map(th => [th, larguras[th.dataset.k] || th.offsetWidth]);
+                let total = 0;
+                medidas.forEach(([th, w]) => { th.style.width = w + 'px'; total += w; });
+                table.classList.add('pa-fixa');
+                table.style.width = total + 'px';
+                atualizarReset();
+            }
+
+            function gravarLarguras() {
+                try {
+                    if (Object.keys(larguras).length === 0) localStorage.removeItem(CHAVE_LARG);
+                    else localStorage.setItem(CHAVE_LARG, JSON.stringify(larguras));
+                } catch (e) {}
+            }
+
+            headRow.querySelectorAll('th[data-k]').forEach(th => {
+                th.dataset.w0 = th.style.width || '';
+                const alca = th.querySelector('.pa-rz');
+                if (!alca) return;
+
+                // Clicar na alça não ordena nem começa a arrastar a coluna.
+                alca.addEventListener('click', e => e.stopPropagation());
+                alca.addEventListener('dblclick', e => {
+                    // Duplo clique: devolve a coluna à largura padrão.
+                    e.stopPropagation();
+                    delete larguras[th.dataset.k];
+                    aplicarLarguras();
+                    gravarLarguras();
+                });
+
+                alca.addEventListener('mousedown', e => {
+                    if (e.button !== 0) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    // Primeiro resize: congela todas as colunas na largura atual.
+                    if (!table.classList.contains('pa-fixa')) {
+                        headRow.querySelectorAll('th[data-k]').forEach(o => { larguras[o.dataset.k] = o.offsetWidth; });
+                        aplicarLarguras();
+                    }
+                    const eraArrastavel = th.draggable;
+                    th.draggable = false;
+                    arrastou = true;
+                    const x0 = e.clientX;
+                    const w0 = th.offsetWidth;
+                    const t0 = table.offsetWidth;
+                    document.body.classList.add('pa-redim');
+
+                    const mover = ev => {
+                        const w = Math.max(LARG_MIN, w0 + ev.clientX - x0);
+                        th.style.width = w + 'px';
+                        table.style.width = (t0 + w - w0) + 'px';
+                        larguras[th.dataset.k] = w;
+                    };
+                    const soltar = () => {
+                        document.removeEventListener('mousemove', mover);
+                        document.removeEventListener('mouseup', soltar);
+                        document.body.classList.remove('pa-redim');
+                        th.draggable = eraArrastavel;
+                        gravarLarguras();
+                        atualizarReset();
+                        // Depois do clique que o próprio soltar dispara no cabeçalho.
+                        setTimeout(() => { arrastou = false; }, 0);
+                    };
+                    document.addEventListener('mousemove', mover);
+                    document.addEventListener('mouseup', soltar);
+                });
+            });
+
+            try {
+                const salvas = JSON.parse(localStorage.getItem(CHAVE_LARG) || '{}');
+                if (salvas && typeof salvas === 'object') {
+                    Object.entries(salvas).forEach(([k, w]) => {
+                        if (headRow.querySelector('th[data-k="' + k + '"]') && Number(w) >= LARG_MIN) larguras[k] = Number(w);
+                    });
+                }
+            } catch (e) {}
+
             aplicarOrdem();
+            aplicarLarguras();
 
             input.addEventListener('input', () => { renderTags(); filtrar(); });
 

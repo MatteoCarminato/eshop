@@ -320,6 +320,41 @@ class ProductPriceInlineUpdateTest extends TestCase
     }
 
     /**
+     * `?estoque=` chega como null (ConvertEmptyStringsToNull) e `route()`
+     * descarta null: sem normalizar, clicar em outro chip voltava o estoque
+     * pro padrão "Com estoque". A categoria só com item zerado também precisa
+     * aparecer no filtro quando a grade mostra zerados.
+     */
+    public function test_mostrar_todos_de_estoque_sobrevive_aos_outros_chips(): void
+    {
+        $grupo = \App\Models\ProductSubgroup::create(['name' => 'SO ZERADOS', 'slug' => 'so-zerados', 'code' => 'ZZ']);
+        $this->product(['name' => 'ZERADO', 'store_stock' => 0, 'product_subgroup_id' => $grupo->id]);
+
+        $r = $this->actingAs($this->admin())
+            ->get('/products-admin?atacado=1&estoque=')->assertOk();
+
+        $this->assertSame('', $r->viewData('estoque'));
+        $r->assertSee('atacado=0&amp;estoque=', false);
+        $r->assertSee('SO ZERADOS');
+
+        $padrao = $this->actingAs($this->admin())->get('/products-admin')->assertOk();
+        $padrao->assertDontSee('SO ZERADOS');
+    }
+
+    /**
+     * "Limpar filtros" só aparece com algum filtro fora do padrão.
+     */
+    public function test_limpar_filtros_so_aparece_com_filtro_aplicado(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->get('/products-admin')->assertOk()->assertDontSee('Limpar filtros');
+        $this->actingAs($admin)->get('/products-admin?active=1&atacado=1&estoque=1')->assertOk()->assertDontSee('Limpar filtros');
+        $this->actingAs($admin)->get('/products-admin?atacado=1&estoque=')->assertOk()->assertSee('Limpar filtros');
+        $this->actingAs($admin)->get('/products-admin?active=0')->assertOk()->assertSee('Limpar filtros');
+    }
+
+    /**
      * O estoque da grade é só o da loja ARMANDO ATACADO: saldo que está só
      * nos depósitos (soma em `stock`) não conta.
      */

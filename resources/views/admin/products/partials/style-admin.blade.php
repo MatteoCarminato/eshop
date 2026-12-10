@@ -84,6 +84,30 @@
 .pa-sel.on{border-color:var(--pa-accent);background:#f5f9fe;font-weight:700}
 .pa-cnt{margin-left:auto;color:var(--pa-muted);white-space:nowrap}
 
+/* filtros à esquerda da grade (só a tela de preços; Exportar segue com a barra) */
+.pa-body{display:flex;align-items:stretch;border-top:1px solid var(--pa-line)}
+.pa-side{flex:0 0 190px;display:flex;flex-direction:column;gap:12px;padding:10px 12px;
+  background:var(--pa-panel2);border-right:1px solid var(--pa-line);overflow:auto;max-height:calc(100vh - 230px)}
+.pa-limpar{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;padding:3px 9px;
+  border:1px solid var(--pa-accent);border-radius:99px;color:var(--pa-accent);background:var(--pa-panel);
+  font-weight:700;text-decoration:none;white-space:nowrap}
+.pa-limpar:hover{background:var(--pa-accent);color:#fff}
+.pa-fgrp{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.pa-fgrp .pa-flab{margin-bottom:1px}
+.pa-fgrp .pa-chip{width:100%;justify-content:space-between}
+.pa-fgrp .pa-sel{width:100%;max-width:none}
+.pa-side .pa-cnt{margin:auto 0 0;white-space:normal}
+.pa-main{flex:1 1 auto;min-width:0}
+.pa-body .pa-gridwrap{max-height:calc(100vh - 230px)}
+
+/* largura das colunas: alça na borda direita do cabeçalho */
+.pa table.pa-rows th{position:sticky}
+.pa table.pa-rows th .pa-rz{position:absolute;top:0;right:0;width:6px;height:100%;cursor:col-resize;z-index:3}
+.pa table.pa-rows th .pa-rz:hover,body.pa-redim .pa table.pa-rows th .pa-rz:hover{background:var(--pa-accent);opacity:.45}
+.pa table.pa-rows.pa-fixa{table-layout:fixed}
+.pa table.pa-rows.pa-fixa td,.pa table.pa-rows.pa-fixa th{overflow:hidden;text-overflow:ellipsis}
+.pa table.pa-rows.pa-fixa td.pa-cat-td{overflow:visible}
+
 /* grade */
 .pa-gridwrap{overflow:auto;background:var(--pa-panel);max-height:calc(100vh - 270px);min-height:320px}
 .pa table.pa-rows{border-collapse:separate;border-spacing:0;width:100%;margin:0}
@@ -239,6 +263,42 @@
 /* ---- tela de exportação ---------------------------------------------------
    Duas colunas: à esquerda o que entra, à direita o texto exato que vai pra
    área de transferência. */
+/* três cards: Produtos | Pré-visualização | Filtros (à direita) */
+.pa-exp3{display:grid;grid-template-columns:var(--c1,minmax(0,1fr)) minmax(0,1fr) var(--c3,230px);gap:10px;padding:10px;
+  background:var(--pa-panel2);align-items:start}
+.pa-card{background:var(--pa-panel);border:1px solid var(--pa-line);border-radius:6px;overflow:hidden;
+  display:flex;flex-direction:column;min-width:0}
+/* alças de tamanho dos cards (ver export.blade.php) */
+.pa-rzx{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;z-index:4}
+.pa-rzx.esq{right:auto;left:0}
+.pa-card{position:relative}
+.pa-rzx:hover,.pa-rzy:hover{background:var(--pa-accent);opacity:.35}
+.pa-rzy{height:7px;margin:-6px 10px 4px;cursor:row-resize;border-radius:4px;position:relative;z-index:4}
+.pa-rzy::after{content:"";display:block;width:36px;height:3px;margin:2px auto 0;border-radius:2px;background:var(--pa-line)}
+.pa-exp3.pa-hfix .pa-exp-lista,.pa-exp3.pa-hfix .pa-saida,.pa-exp3.pa-hfix .pa-fcol{
+  height:var(--hh);max-height:none;min-height:0}
+body.pa-redim,body.pa-redim *{cursor:var(--pa-cursor,col-resize) !important;user-select:none !important}
+.pa-card-vazio{grid-column:1 / 3}
+.pa-card-head{display:flex;align-items:center;gap:9px;padding:7px 12px;background:var(--pa-panel2);
+  border-bottom:1px solid var(--pa-line)}
+.pa-card-tit{font-weight:700;color:var(--pa-ink);letter-spacing:.02em}
+.pa-card-head .pa-exp-info{margin-left:auto}
+.pa-card-body{padding:10px 12px}
+.pa-fcol{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 250px);overflow:auto}
+.pa-fcol .pa-fgrp .pa-chip{width:100%;justify-content:space-between}
+.pa-fcol .pa-frow{flex-direction:row;flex-wrap:wrap;align-items:center}
+.pa-fcol .pa-frow .pa-flab{width:100%}
+.pa-fcol .pa-frow .pa-chip{width:auto}
+.pa-fcol .pa-cnt{margin:0;white-space:normal}
+.pa-exp3 .pa-exp-lista{border-right:0;max-height:calc(100vh - 290px)}
+@media (max-width:1100px){
+  .pa-exp3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .pa-card-filtros{grid-column:1 / -1;order:-1}
+  .pa-rzx{display:none}
+  .pa-card-vazio{grid-column:1 / -1}
+}
+@media (max-width:700px){.pa-exp3{grid-template-columns:minmax(0,1fr)}}
+
 .pa-exp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--pa-panel)}
 .pa-exp-lista{border-right:1px solid var(--pa-line);overflow:auto;max-height:calc(100vh - 290px);min-height:320px}
 .pa-sg{display:flex;align-items:center;gap:7px;padding:5px 12px;cursor:pointer;background:var(--pa-panel2);
@@ -249,6 +309,21 @@
 .pa-sg b{font-family:var(--pa-code);font-size:var(--pa-fs-mi);color:var(--pa-muted);font-weight:700}
 .pa-sg.orfao .pa-sg-nome{color:var(--pa-amber)}
 .pa-sg-itens{padding:2px 0}
+/* grupo recolhido: o cabeçalho fica, os itens somem */
+.pa-sg-tog{flex:none;width:18px;height:18px;padding:0;border:0;background:none;color:var(--pa-muted);
+  cursor:pointer;line-height:1;font-size:12px;transition:transform .12s;border-radius:3px}
+.pa-sg-tog:hover{color:var(--pa-accent);background:var(--pa-panel)}
+.pa-sg.fechado .pa-sg-tog{transform:rotate(-90deg)}
+.pa-sg.fechado + .pa-sg-itens{display:none}
+.pa-exp-lista.buscando .pa-sg.fechado + .pa-sg-itens{display:block}
+.pa-exp-lista .pa-oculto{display:none !important}
+.pa-exp-busca{display:flex;align-items:center;gap:6px;padding:5px 12px;border-bottom:1px solid var(--pa-line);
+  background:var(--pa-panel)}
+.pa-exp-busca .l{font-size:12px;opacity:.6}
+.pa-exp-busca input{flex:1;min-width:0;border:0;outline:0;background:none;padding:3px 0;color:var(--pa-ink)}
+.pa-exp-busca .x{border:0;background:none;color:var(--pa-muted);cursor:pointer;padding:0 3px;visibility:hidden}
+.pa-exp-busca .x:hover{color:var(--pa-accent)}
+.pa-exp-busca:focus-within{box-shadow:inset 0 -2px 0 var(--pa-accent)}
 .pa-item{display:flex;align-items:center;gap:8px;padding:2px 12px 2px 30px;border-bottom:1px solid var(--pa-line3);
   cursor:pointer}
 .pa-item:hover{background:var(--pa-accent-w)}

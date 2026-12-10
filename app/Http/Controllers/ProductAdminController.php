@@ -136,48 +136,19 @@ class ProductAdminController extends Controller
      */
     public function index(Request $request): View
     {
-        $subgroup = $request->get('subgroup');
-        $active = $request->get('active', '1');
-        // '1' = só com preço de atacado (padrão), '0' = só sem, '' = todos.
-        // Padrão esconde os sem atacado: é o preço que o negócio usa, e boa
-        // parte do catálogo vem do ERP com PREATAC zerado.
-        $atacado = $request->get('atacado', '1');
-        // '1' = só com estoque (padrão), '0' = só os zerados, '' = todos.
-        // Padrão esconde os zerados: a grade serve pra conferir o preço do que
-        // está à venda, e o catálogo do ERP arrasta muito item sem saldo.
-        // Estoque aqui é só o da loja ARMANDO ATACADO (`store_stock`), não a
-        // soma dos depósitos que fica em `stock`.
-        $estoque = $request->get('estoque', '1');
+        $filtros = self::filtrosDaGrade($request);
+        ['subgroup' => $subgroup, 'active' => $active, 'atacado' => $atacado, 'estoque' => $estoque] = $filtros;
+        // Categoria vazia sai das URLs dos chips (route() descarta null).
+        $subgroup = $subgroup === '' ? null : $subgroup;
 
         $cols = self::gridColumns();
 
         // Filtros compartilhados pela listagem e pelas contagens dos chips, pra
         // as três não divergirem. Atacado e estoque ficam em closures separadas
         // porque cada contagem precisa aplicar um sem aplicar o outro.
-        $base = fn () => Product::query()
-            ->when($subgroup !== null && $subgroup !== '', fn ($q) => $q->where('product_subgroup_id', (int) $subgroup))
-            ->when($active === '1', fn ($q) => $q->where('active', true))
-            ->when($active === '0', fn ($q) => $q->where('active', false));
-
-        $filtroAtacado = function ($q) use ($atacado) {
-            // `> 0` já descarta NULL (NULL > 0 não é verdadeiro), então o
-            // "com atacado" cobre nulo e zero de uma vez.
-            if ($atacado === '1') {
-                $q->where('wholesale_price', '>', 0);
-            }
-            if ($atacado === '0') {
-                $q->where(fn ($q) => $q->whereNull('wholesale_price')->orWhere('wholesale_price', '<=', 0));
-            }
-        };
-
-        $filtroEstoque = function ($q) use ($estoque) {
-            if ($estoque === '1') {
-                $q->where('store_stock', '>', 0);
-            }
-            if ($estoque === '0') {
-                $q->where('store_stock', '<=', 0);
-            }
-        };
+        $base = fn () => self::filtroBase(Product::query(), $filtros);
+        $filtroAtacado = fn ($q) => self::filtroAtacado($q, $atacado);
+        $filtroEstoque = fn ($q) => self::filtroEstoque($q, $estoque);
 
         $products = $base()
             ->select(array_merge(
@@ -206,11 +177,16 @@ class ProductAdminController extends Controller
             ->sortBy(fn (array $g) => ($g['sem_categoria'] ? '1' : '0') . mb_strtolower($g['nome']))
             ->values();
 
-        // Só entram no filtro as categorias com pelo menos um produto ativo
-        // e com estoque — não adianta listar categoria que não vai aparecer
-        // na grade (padrão da tela já esconde inativo e zerado).
+        // Só entram no filtro as categorias com pelo menos um produto dentro
+        // dos filtros de situação/estoque/atacado atuais — não adianta listar
+        // categoria que não vai aparecer na grade, e em "Mostrar todos" ou
+        // "Zerados" as categorias só com item sem saldo precisam aparecer.
         $subgroups = ProductSubgroup::orderBy('name')
-            ->whereHas('products', fn ($q) => $q->where('active', true)->where('store_stock', '>', 0))
+            ->whereHas('products', fn ($q) => $q
+                ->when($active === '1', fn ($q) => $q->where('active', true))
+                ->when($active === '0', fn ($q) => $q->where('active', false))
+                ->where($filtroAtacado)
+                ->where($filtroEstoque))
             ->get(['id', 'name']);
 
         // Quantos ficariam de fora por cada filtro, dentro dos mesmos filtros de
@@ -227,8 +203,81 @@ class ProductAdminController extends Controller
 
         return view('admin.products.admin-index', compact(
             'categorias', 'subgroups', 'subgroup', 'active', 'atacado', 'estoque', 'cols',
-            'semAtacado', 'semEstoque',
-        ));
+            'semAtacado', 'semEstoque', 'filtros',
+        ) + [
+            // "Limpar filtros" só aparece quando algo difere do padrão da tela.
+            'filtrosAlterados' => $filtros !== self::FILTROS_PADRAO,
+        ]);
+    }
+
+    /**
+     * Padrão da grade: ativos, com preço de atacado, com estoque, todas as
+     * categorias. A tela de Exportar e o PDF partem do mesmo padrão.
+     */
+    public const FILTROS_PADRAO = ['subgroup' => '', 'active' => '1', 'atacado' => '1', 'estoque' => '1'];
+
+    /**
+     * Filtros da grade lidos do request — os mesmos chips viajam pra tela de
+     * Exportar e pro PDF, pra exportar exatamente o que está na listagem.
+     *
+     * Valores: '1' = só com (padrão), '0' = só sem, '' = todos.
+     * - atacado: padrão esconde os sem PREATAC (boa parte do catálogo do ERP).
+     * - estoque: só o saldo da loja ARMANDO ATACADO (`store_stock`), não a soma
+     *   dos depósitos (`stock`); padrão esconde os zerados.
+     *
+     * `(string)` porque o ConvertEmptyStringsToNull troca `?estoque=` por
+     * null — e `route()` descarta parâmetro null, então os chips perdiam o
+     * "Mostrar todos" e voltavam pro padrão no clique seguinte.
+     *
+     * @return array{subgroup: string, active: string, atacado: string, estoque: string}
+     */
+    public static function filtrosDaGrade(Request $request): array
+    {
+        $f = [];
+        foreach (self::FILTROS_PADRAO as $chave => $padrao) {
+            $f[$chave] = (string) $request->get($chave, $padrao);
+        }
+
+        return $f;
+    }
+
+    /** Todos os filtros da grade de uma vez (Exportar e PDF). */
+    public static function aplicarFiltros($query, array $f)
+    {
+        return self::filtroBase($query, $f)
+            ->where(fn ($q) => self::filtroAtacado($q, $f['atacado']))
+            ->where(fn ($q) => self::filtroEstoque($q, $f['estoque']));
+    }
+
+    /** Categoria e situação. */
+    private static function filtroBase($query, array $f)
+    {
+        return $query
+            ->when($f['subgroup'] !== '', fn ($q) => $q->where('product_subgroup_id', (int) $f['subgroup']))
+            ->when($f['active'] === '1', fn ($q) => $q->where('active', true))
+            ->when($f['active'] === '0', fn ($q) => $q->where('active', false));
+    }
+
+    private static function filtroAtacado($q, string $atacado): void
+    {
+        // `> 0` já descarta NULL (NULL > 0 não é verdadeiro), então o
+        // "com atacado" cobre nulo e zero de uma vez.
+        if ($atacado === '1') {
+            $q->where('wholesale_price', '>', 0);
+        }
+        if ($atacado === '0') {
+            $q->where(fn ($q) => $q->whereNull('wholesale_price')->orWhere('wholesale_price', '<=', 0));
+        }
+    }
+
+    private static function filtroEstoque($q, string $estoque): void
+    {
+        if ($estoque === '1') {
+            $q->where('store_stock', '>', 0);
+        }
+        if ($estoque === '0') {
+            $q->where('store_stock', '<=', 0);
+        }
     }
 
     /**
@@ -256,10 +305,15 @@ class ProductAdminController extends Controller
      */
     public function export(Request $request): View
     {
-        $grupos = app(\App\Services\ProductExportListService::class)->grupos();
+        // Exporta o que está na listagem: os filtros da grade vêm na URL do
+        // botão Exportar (sem eles, vale o padrão da grade).
+        $filtros = self::filtrosDaGrade($request);
+        $grupos = app(\App\Services\ProductExportListService::class)
+            ->grupos(filtro: fn ($q) => self::aplicarFiltros($q, $filtros));
 
         return view('admin.products.export', [
             'grupos' => $grupos,
+            'filtros' => $filtros,
             'totalProdutos' => $grupos->sum(fn (array $g) => count($g['produtos'])),
         ]);
     }
@@ -301,8 +355,10 @@ class ProductAdminController extends Controller
             ->select(['id', 'name', 'short_name', 'erp_code', 'recno', 'wholesale_price', 'store_stock', 'image_url', 'brand_id', 'product_subgroup_id'])
             ->with(['productSubgroup:id,name', 'brand:id,name'])
             ->whereIn('id', $dados['ids'])
-            // Só o saldo da loja ARMANDO ATACADO, igual à grade e à tela de exportação.
-            ->where('store_stock', '>', 0)
+            // Os mesmos filtros da grade que geraram a tela de exportação
+            // (estoque = só o saldo da loja ARMANDO ATACADO): com "Mostrar
+            // todos" os zerados entram; no padrão, ficam de fora.
+            ->where(fn ($q) => self::aplicarFiltros($q, self::filtrosDaGrade($request)))
             ->get();
 
         if ($products->isEmpty()) {

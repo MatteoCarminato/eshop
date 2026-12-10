@@ -15,15 +15,18 @@ class ProductExportListService
     /**
      * @param  bool  $soPromo  só os produtos com Promo (wholesale_promo_price > 0)
      *                         — e aí o `preco` de cada item é o da promo, não o atacado.
+     * @param  callable|null  $filtro  filtros da grade (tela de Exportar); sem
+     *                                 ele, só os com estoque — o #lista do WhatsApp.
      */
-    public function grupos(bool $soPromo = false): Collection
+    public function grupos(bool $soPromo = false, ?callable $filtro = null): Collection
     {
         $products = Product::query()
             ->select(['id', 'name', 'short_name', 'wholesale_price', 'wholesale_promo_price', 'store_stock', 'product_subgroup_id'])
             ->with('productSubgroup:id,name,code')
             // Estoque da loja ARMANDO ATACADO (`store_stock`), o mesmo da grade
             // de produtos — `stock` soma todos os depósitos do ERP.
-            ->where('store_stock', '>', 0)
+            ->when($filtro === null, fn ($q) => $q->where('store_stock', '>', 0))
+            ->when($filtro !== null, fn ($q) => $q->where(fn ($q) => $filtro($q)))
             ->when($soPromo, fn ($q) => $q->where('wholesale_promo_price', '>', 0))
             ->get();
 
