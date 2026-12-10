@@ -188,6 +188,15 @@
 .pa table.pa-rows td.pa-cell.erro .pa-inp{color:var(--pa-red);font-weight:700}
 .pa table.pa-rows td.pa-cell.erro .pa-cur{color:var(--pa-red)}
 
+/* ---- checkbox "Site" (loja + ComprasPY) — mesmas cores de estado da célula */
+.pa table.pa-rows th.pa-site,
+.pa table.pa-rows td.pa-site{text-align:center;padding-left:4px;padding-right:4px}
+.pa-site-chk{margin:0;vertical-align:middle;cursor:pointer;accent-color:var(--pa-accent)}
+.pa-site-chk:disabled{cursor:default}
+.pa table.pa-rows td.pa-site.gravando{background:var(--pa-accent-w) !important}
+.pa table.pa-rows td.pa-site.salvo{background:var(--pa-green-w) !important;transition:background .35s}
+.pa table.pa-rows td.pa-site.erro{background:var(--pa-red-w) !important;box-shadow:inset 0 0 0 2px var(--pa-red);cursor:help}
+
 /* Célula aberta fica vazia (ver `esvaziar` na grade) — o valor gravado segue
    à vista no placeholder, bem apagado, pra conferir enquanto digita. */
 .pa-inp::placeholder{color:#c8cfd7;opacity:1}

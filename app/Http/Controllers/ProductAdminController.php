@@ -6,6 +6,7 @@ use App\Exceptions\ErpWriteException;
 use App\Models\Product;
 use App\Models\ProductSubgroup;
 use App\Services\Erp\ErpPriceWriter;
+use App\Services\Feed\ComprasPyFeedService;
 use App\Services\Feed\ComprasPyImportService;
 use App\Services\Orbita\OrbitaRevalidator;
 use Illuminate\Http\JsonResponse;
@@ -154,7 +155,7 @@ class ProductAdminController extends Controller
             ->select(array_merge(
                 // `store_stock` vem sempre: a coluna de estoque da grade é só um
                 // liga/desliga visual, não vale recarregar a tela pra isso.
-                ['id', 'product_subgroup_id', 'name', 'short_name', 'active', 'store_stock'],
+                ['id', 'product_subgroup_id', 'name', 'short_name', 'active', 'show_on_site', 'store_stock'],
                 // Sem as calculadas (Diferença): no banco elas não existem.
                 array_keys(self::storedGridColumns()),
             ))
@@ -583,6 +584,43 @@ class ProductAdminController extends Controller
             // Só as colunas vizinhas que foram gravadas de carona — a grade
             // repinta essas células sem recarregar.
             'espelhos' => array_combine($espelhos, array_map($normalizado, $espelhos)),
+        ]);
+    }
+
+    /**
+     * Checkbox "Site" da grade: marca se o produto aparece na loja Orbita e
+     * vai pro ComprasPY. Só tira/põe o produto — ele continua precisando ser
+     * vendável (ativo, Preço Web e estoque) pra aparecer de fato.
+     *
+     * Os dois canais são avisados depois da resposta, igual à edição do Preço
+     * Web: a vitrine revalida o cache do produto e o ComprasPY recebe o item
+     * pela API (desmarcado vai com estoque 0, que derruba o anúncio). O cache
+     * do feed XML é remontado pra não ficar até uma hora anunciando o que já
+     * saiu.
+     */
+    public function updateSite(
+        Request $request,
+        Product $product,
+        OrbitaRevalidator $orbita,
+        ComprasPyImportService $comprasPy,
+        ComprasPyFeedService $feed,
+    ): JsonResponse
+    {
+        $data = $request->validate([
+            'show_on_site' => ['required', 'boolean'],
+        ]);
+
+        $product->update(['show_on_site' => (bool) $data['show_on_site']]);
+
+        dispatch(function () use ($orbita, $comprasPy, $feed, $product) {
+            $orbita->product($product);
+            $comprasPy->pushProduct($product);
+            $feed->refresh();
+        })->afterResponse();
+
+        return response()->json([
+            'success' => true,
+            'show_on_site' => (bool) $product->show_on_site,
         ]);
     }
 }

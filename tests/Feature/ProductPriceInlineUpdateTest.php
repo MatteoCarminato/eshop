@@ -905,4 +905,48 @@ class ProductPriceInlineUpdateTest extends TestCase
 
         $this->assertSame(1499.0, (float) $product->fresh()->web_price);
     }
+
+    public function test_checkbox_site_grava_e_tira_o_produto_da_loja_e_do_feed(): void
+    {
+        $product = $this->product();
+        $this->assertTrue($product->fresh()->show_on_site);
+
+        $this->actingAs($this->admin())
+            ->patchJson(route('products-admin.site', $product), ['show_on_site' => false])
+            ->assertOk()
+            ->assertJson(['success' => true, 'show_on_site' => false]);
+
+        $product->refresh();
+        $this->assertFalse($product->show_on_site);
+        $this->assertFalse(app(\App\Services\Feed\ComprasPyImportService::class)->isSellable($product));
+
+        $this->actingAs($this->admin())
+            ->patchJson(route('products-admin.site', $product), ['show_on_site' => true])
+            ->assertOk()
+            ->assertJson(['show_on_site' => true]);
+
+        $this->assertTrue($product->fresh()->show_on_site);
+    }
+
+    public function test_checkbox_site_exige_products_manage(): void
+    {
+        $product = $this->product();
+
+        $this->actingAs($this->userComModulos(['products.view']))
+            ->patchJson(route('products-admin.site', $product), ['show_on_site' => false])
+            ->assertForbidden();
+
+        $this->assertTrue($product->fresh()->show_on_site);
+    }
+
+    public function test_grade_mostra_checkbox_site_marcado_conforme_o_produto(): void
+    {
+        $this->product(['name' => 'NO SITE']);
+        $this->product(['name' => 'FORA', 'show_on_site' => false]);
+
+        $html = $this->actingAs($this->admin())->get(route('products-admin.index'))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/data-col="site" data-v="1"/', $html);
+        $this->assertMatchesRegularExpression('/data-col="site" data-v="0"/', $html);
+    }
 }

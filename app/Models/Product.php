@@ -45,6 +45,7 @@ class Product extends Model
         'description',
         'image_url',
         'active',
+        'show_on_site',
         'featured',
         'synced_at',
     ];
@@ -54,6 +55,14 @@ class Product extends Model
      *
      * @var array<string, string>
      */
+    /**
+     * Espelha o default do banco: sem isso um model recém-criado (sem
+     * refresh) teria `show_on_site` null e cairia fora da regra de vendável.
+     */
+    protected $attributes = [
+        'show_on_site' => true,
+    ];
+
     protected $casts = [
         'recno' => 'integer',
         'price' => 'decimal:2',
@@ -67,6 +76,7 @@ class Product extends Model
         'stock' => 'decimal:4',
         'store_stock' => 'decimal:4',
         'active' => 'boolean',
+        'show_on_site' => 'boolean',
         'featured' => 'boolean',
         'synced_at' => 'datetime',
         'created_at' => 'datetime',

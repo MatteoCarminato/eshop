@@ -90,6 +90,8 @@ class ComprasPyFeedService
 
         return Product::query()
             ->where('active', true)
+            // Checkbox "Site" da grade /products-admin.
+            ->where('show_on_site', true)
             ->where('store_stock', '>', 0)
             ->where('web_price', '>', 0)
             ->where(function (Builder $query) use ($minimumPrice) {

@@ -104,6 +104,11 @@ Route::middleware('auth')->group(function () {
         ->name('products-admin.prices')
         ->middleware('module:products.manage');
 
+    // Checkbox "Site" da grade: liga/desliga o produto na loja e no ComprasPY
+    Route::patch('products-admin/{product}/site', [\App\Http\Controllers\ProductAdminController::class, 'updateSite'])
+        ->name('products-admin.site')
+        ->middleware('module:products.manage');
+
     Route::post('brands/sync', [\App\Http\Controllers\CatalogSyncController::class, 'syncBrands'])
         ->name('brands.sync')
         ->middleware('module:brands.manage');

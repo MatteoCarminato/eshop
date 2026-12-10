@@ -149,6 +149,8 @@ class ComprasPyFeedTest extends TestCase
         Product::factory()->create(['name' => 'SO EM OUTRO DEPOSITO', 'web_price' => 100, 'stock' => 5, 'store_stock' => 0, 'active' => true]);
         Product::factory()->create(['name' => 'SEM PRECO WEB', 'web_price' => 0, 'store_stock' => 5, 'active' => true]);
         Product::factory()->create(['name' => 'ABAIXO DO PISO', 'web_price' => 0.05, 'store_stock' => 5, 'active' => true]);
+        // Checkbox "Site" desmarcado na grade.
+        Product::factory()->create(['name' => 'FORA DO SITE', 'web_price' => 100, 'store_stock' => 5, 'active' => true, 'show_on_site' => false]);
 
         $this->assertSame(['VENDAVEL'], $this->titles($this->feedXml()));
     }

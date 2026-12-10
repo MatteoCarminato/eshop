@@ -54,6 +54,8 @@ class OrbitaCatalogService
         return Product::query()
             ->with(['brand', 'category', 'images'])
             ->where('active', true)
+            // Checkbox "Site" da grade /products-admin.
+            ->where('show_on_site', true)
             ->where('web_price', '>', 0)
             ->where('store_stock', '>', 0);
     }
@@ -341,7 +343,7 @@ class OrbitaCatalogService
         // aceita referenciar o alias de uma subquery correlata (withCount) direto
         // no HAVING nessa forma, diferente de MySQL/SQLite — e a tabela é pequena.
         return Category::withCount(['products' => function (Builder $q) {
-                $q->where('active', true)->where('web_price', '>', 0)->where('store_stock', '>', 0);
+                $q->where('active', true)->where('show_on_site', true)->where('web_price', '>', 0)->where('store_stock', '>', 0);
             }])
             ->orderByDesc('products_count')
             ->get()

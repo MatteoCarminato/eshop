@@ -153,13 +153,17 @@
                                 @foreach ($cols as $key => $col)
                                     <th class="r {{ $col['tom'] === 'pri' ? 'pri' : '' }}" scope="col"
                                         data-k="{{ $key }}" style="width:104px">{{ $col['label'] }} <span class="ar"></span><span class="pa-rz"></span></th>
+                                    @if ($key === 'web_price')
+                                        <th class="pa-site" scope="col" data-k="site" style="width:56px"
+                                            title="Mostrar no site e mandar pro ComprasPY (Preços Paraguai). Só aparece de fato se estiver ativo, com Preço Web e estoque.">Site <span class="ar"></span><span class="pa-rz"></span></th>
+                                    @endif
                                 @endforeach
                             </tr>
                         </thead>
                         <tbody>
                             @forelse ($categorias as $ci => $categoria)
                                 <tr class="pa-cat-row" data-cat="{{ $ci }}">
-                                    <td class="pa-cat-td" colspan="{{ count($cols) + 3 }}">
+                                    <td class="pa-cat-td" colspan="{{ count($cols) + 4 }}">
                                         <span class="pa-cat-name">{{ $categoria['nome'] }}</span>
                                         <span class="pa-cat-count">{{ count($categoria['produtos']) }}</span>
                                     </td>
@@ -232,12 +236,23 @@
                                                     <span class="pa-ro {{ $tom }}">{{ $fmt }}</span>
                                                 </td>
                                             @endif
+                                            @if ($key === 'web_price')
+                                                {{-- Checkbox "Site": loja Orbita + ComprasPY. Grava no
+                                                     clique (ver o JS de `.pa-site-chk`). `data-v` é o que
+                                                     a ordenação lê. --}}
+                                                <td class="pa-site" data-col="site" data-v="{{ $product->show_on_site ? 1 : 0 }}">
+                                                    <input type="checkbox" class="pa-site-chk" tabindex="-1"
+                                                        aria-label="Mostrar no site e no ComprasPY"
+                                                        @checked($product->show_on_site)
+                                                        @unless ($canManage) disabled @endunless>
+                                                </td>
+                                            @endif
                                         @endforeach
                                     </tr>
                                 @endforeach
                             @empty
                                 <tr>
-                                    <td colspan="{{ count($cols) + 3 }}">
+                                    <td colspan="{{ count($cols) + 4 }}">
                                         <div class="pa-empty">Nenhum produto encontrado com esses filtros.</div>
                                     </td>
                                 </tr>
@@ -533,6 +548,49 @@
                 if (inp) porCents(inp, centsDe(inp));
             });
 
+            // ---- checkbox "Site" (loja + ComprasPY) ---------------------------
+            // Grava no clique. Falhando, volta o checkbox pro estado anterior
+            // e deixa o erro no title da célula.
+            const urlSite = id => @json(url('products-admin')) + '/' + id + '/site';
+            tbody.addEventListener('change', e => {
+                const chk = e.target.closest && e.target.closest('input.pa-site-chk');
+                if (!chk) return;
+
+                const td = chk.parentElement;
+                const marcado = chk.checked;
+                td.classList.remove('salvo', 'erro');
+                td.classList.add('gravando');
+                chk.disabled = true;
+
+                fetch(urlSite(chk.closest('tr').dataset.id), {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': token,
+                    },
+                    body: JSON.stringify({ show_on_site: marcado }),
+                })
+                    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+                    .then(({ ok, d }) => {
+                        if (!ok || !d.success) throw new Error(montaErro(d));
+                        chk.checked = !!d.show_on_site;
+                        td.dataset.v = chk.checked ? '1' : '0';
+                        td.classList.remove('gravando');
+                        td.classList.add('salvo');
+                        td.removeAttribute('title');
+                        setTimeout(() => td.classList.remove('salvo'), 1200);
+                    })
+                    .catch(err => {
+                        chk.checked = !marcado;
+                        td.classList.remove('gravando');
+                        td.classList.add('erro');
+                        td.title = err.message || 'Falha ao gravar';
+                    })
+                    .finally(() => { chk.disabled = false; });
+            });
+
             // ---- navegação célula a célula (modelo planilha) -------------------
             // Tab anda PRA BAIXO na mesma coluna; as setas ← → andam de lado.
             function focarCelula(tr, col) {
@@ -789,7 +847,13 @@
             // faltar entra no fim.
             function sanear(ordem) {
                 const vista = ordem.filter(k => ORDEM_PADRAO.includes(k));
-                ORDEM_PADRAO.forEach(k => { if (!vista.includes(k)) vista.push(k); });
+                // Coluna nova entra logo depois da vizinha que tem no padrão
+                // (o Site cai do lado do Web), ou no fim se não houver.
+                ORDEM_PADRAO.forEach((k, i) => {
+                    if (vista.includes(k)) return;
+                    const antes = i > 0 ? vista.indexOf(ORDEM_PADRAO[i - 1]) : -1;
+                    if (antes >= 0) vista.splice(antes + 1, 0, k); else vista.push(k);
+                });
                 return vista;
             }
 
