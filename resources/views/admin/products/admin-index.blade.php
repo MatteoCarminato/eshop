@@ -57,7 +57,6 @@
                         <div class="pa-toolbar">
                             <a href="{{ route('products-admin.export') }}" class="pa-act"
                                 title="Abre com todos os produtos — os filtros ficam lá">Exportar</a>
-                            <a href="{{ route('products.index') }}" class="pa-act ghost">Catálogo completo</a>
                             @if ($canManage)
                                 {{-- O feed do ComprasPY se regenera sozinho de hora em hora; este
                                      botão é pra publicar na hora quem acabou de mexer em preço/estoque. --}}

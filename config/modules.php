@@ -117,6 +117,27 @@ return [
             'description' => 'Gerar PDF, subir arquivo, bipar IMEIs, travar e excluir invoices.',
         ],
 
+        'bi.view' => [
+            'label' => 'Visualizar BI de vendas',
+            'group' => 'BI',
+            'description' => 'Painel de vendas, pedidos, vendedores e produtos (dados do ERP Consoft).',
+        ],
+        'bi.margin.view' => [
+            'label' => 'Ver custo e margem no BI',
+            'group' => 'BI',
+            'description' => 'Mostra a margem estimada (pelo custo médio do produto) no painel de BI.',
+        ],
+        'bi.financeiro.view' => [
+            'label' => 'Ver contas a receber no BI',
+            'group' => 'BI',
+            'description' => 'Aba "A receber" do BI (duplicatas em aberto e vencidas) e saldo devedor dos clientes.',
+        ],
+        'bi.chat' => [
+            'label' => 'Perguntar ao BI (IA)',
+            'group' => 'BI',
+            'description' => 'Chat com IA sobre as vendas: projeções, metas e sugestões, com base nos dados do ERP. Usa a API da OpenAI (tem custo por pergunta).',
+        ],
+
         'whatsapp.view' => [
             'label' => 'Visualizar módulo WhatsApp',
             'group' => 'Comunicação',

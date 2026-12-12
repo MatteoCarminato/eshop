@@ -104,6 +104,14 @@
                     </li> <!-- end Dashboard Menu -->
                 @endif
 
+                @if (auth()->user()->hasModule('bi.view'))
+                    <li class="nav-item">
+                        <a class="nav-link menu-link" href="{{ route('admin.bi.index') }}">
+                            <i data-feather="bar-chart-2"></i> <span>BI de Vendas</span>
+                        </a>
+                    </li>
+                @endif
+
                 @if (auth()->user()->hasModule('products.view') || auth()->user()->hasModule('products.manage') || auth()->user()->hasModule('brands.view') || auth()->user()->hasModule('brands.manage'))
                     <li class="nav-item">
                         <a class="nav-link menu-link" href="#sidebarCatalog" data-bs-toggle="collapse" role="button"

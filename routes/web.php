@@ -116,6 +116,21 @@ Route::middleware('auth')->group(function () {
         ->name('products.sync')
         ->middleware('module:products.manage');
 
+    // BI de vendas (lê o ERP Consoft, somente leitura)
+    Route::middleware('module:bi.view')->prefix('admin/bi')->name('admin.bi.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\BiController::class, 'index'])->name('index');
+        Route::get('/data', [\App\Http\Controllers\BiController::class, 'data'])->name('data');
+        Route::post('/export', [\App\Http\Controllers\BiController::class, 'export'])->name('export');
+        Route::get('/clientes', [\App\Http\Controllers\BiController::class, 'clientes'])->name('clientes');
+        Route::patch('/clientes/{erpCode}/telefone', [\App\Http\Controllers\BiController::class, 'telefone'])
+            ->whereNumber('erpCode')->name('clientes.telefone');
+        Route::get('/estoque', [\App\Http\Controllers\BiController::class, 'estoque'])->name('estoque');
+        Route::post('/chat', [\App\Http\Controllers\BiController::class, 'chat'])->name('chat')
+            ->middleware(['module:bi.chat', 'throttle:20,1']);
+        Route::get('/receber', [\App\Http\Controllers\BiController::class, 'receber'])->name('receber')
+            ->middleware('module:bi.financeiro.view');
+    });
+
     // Carteira/Admin Wallet
     Route::prefix('admin/wallet')->name('admin.wallet.')->group(function () {
         Route::middleware('module:wallet.view')->group(function () {

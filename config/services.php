@@ -65,6 +65,10 @@ return [
         'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
         'max_tokens' => env('OPENAI_MAX_TOKENS', 500),
         'temperature' => env('OPENAI_TEMPERATURE', 0.7),
+        // "Perguntar ao BI": vale usar um modelo mais forte que o padrão (contas e projeções).
+        'bi_chat_enabled' => (bool) env('BI_CHAT_ENABLED', false),
+        'bi_model' => env('OPENAI_BI_MODEL'),
+        'bi_max_tokens' => env('OPENAI_BI_MAX_TOKENS', 2500),
     ],
 
     // API pública somente-leitura consumida pelo frontend Orbita (Next.js),
